@@ -244,9 +244,11 @@ the fixes carried since the port, and why.
 
 ### What it needs from Kiro Crew
 
-Kiro Crew 0.13.0 or later (`minKiroCrewVersion`), for App Kit level 1: an owner
+Kiro Crew 0.15.0 or later (`minKiroCrewVersion`): App Kit level 1 for an owner
 gate for an app's hooks (`ctx.require_owner`), the seam level (`ctx.sdk_level`)
-and route records the app defines itself. These seams are not in Kiro Crew 0.12.0,
+and route records the app defines itself, and level 18 for the backend SDK names
+below. An older Kiro Crew refuses to install this version, and keeps an earlier
+one it already runs. These seams are not in Kiro Crew 0.12.0,
 whose route registry skips this app's routes, so on 0.12.0 every route answers 404
 and folder, repository and site critiques cannot start; Kiro Crew refuses to
 install the app there. The seams come with Kiro Crew pull request

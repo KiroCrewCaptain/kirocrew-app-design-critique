@@ -18,8 +18,9 @@ over unchanged:
 - a committed UI bundle that imports only modules the dashboard provides, and
   from the two SDK modules only names every supported host exports (a named
   import of a missing export fails the whole bundle at load);
-- ``minKiroCrewVersion`` set, so a host without the App Kit seams refuses a
-  fresh install instead of serving a half-working app.
+- ``minKiroCrewVersion`` set, so a host without the App Kit seams or the backend
+  SDK names refuses a fresh install or an update instead of serving a
+  half-working app.
 """
 
 from __future__ import annotations
@@ -99,6 +100,12 @@ LEVEL0_EXPORTS = {
 # The first Kiro Crew release line with App Kit level 1 (ctx.require_owner,
 # ctx.sdk_level, structural route records). 0.12.0 has none of them.
 FIRST_LEVEL1_RELEASE = (0, 13, 0)
+
+# The first release line whose backend SDK has every name backend/_host.py takes at
+# the level it needs (App Kit level 18: the trusted git; 17: the capped sandboxed
+# run). 0.13.x is at level 9 and 0.14.x at 14, where every discover and render would
+# answer 503, while the copy they already run still works there.
+FIRST_BACKEND_SDK_RELEASE = (0, 15, 0)
 
 # Directories git ignores here (see .gitignore): never part of a clone.
 _UNTRACKED_DIRS = {".git", "node_modules", "__pycache__", ".pytest_cache", ".venv"}
@@ -187,6 +194,12 @@ class TestTheManifest(unittest.TestCase):
         declared = _manifest().get("minKiroCrewVersion", "")
         self.assertRegex(declared, r"^\d+\.\d+\.\d+$")
         self.assertGreaterEqual(tuple(int(p) for p in declared.split(".")), FIRST_LEVEL1_RELEASE)
+
+    def test_declares_the_first_kiro_crew_with_the_backend_sdk_names(self) -> None:
+        # An older host would offer this release as an update that refuses every
+        # folder, repository and site critique; the floor keeps it on the copy it has.
+        declared = _manifest()["minKiroCrewVersion"]
+        self.assertGreaterEqual(tuple(int(p) for p in declared.split(".")), FIRST_BACKEND_SDK_RELEASE)
 
     def test_what_adoption_compares_is_the_builtins(self) -> None:
         manifest, builtin = _manifest(), _builtin()

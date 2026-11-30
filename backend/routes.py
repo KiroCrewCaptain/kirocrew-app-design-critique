@@ -443,9 +443,14 @@ def _start_job(work: Callable[[], Awaitable[dict[str, Any]]]) -> str:
 
 
 def _bind_data_dir(data_dir: Any) -> None:
-    """Take this app's data directory from the hook context (``ctx.data_dir``)."""
+    """Take this app's data directory from the hook context (``ctx.data_dir``).
+
+    Only an absolute path is taken: an empty or relative one would resolve against
+    the gateway's working directory, which is not this app's to write.
+    """
     global _DATA_DIR
-    _DATA_DIR = Path(data_dir) if isinstance(data_dir, (str, os.PathLike)) else None
+    path = Path(data_dir) if isinstance(data_dir, (str, os.PathLike)) and str(data_dir) else None
+    _DATA_DIR = path if path is not None and path.is_absolute() else None
 
 
 def _data_root() -> Path:
@@ -554,11 +559,12 @@ def _tool(name: str) -> str | None:
 def _data_writable_roots(data_dir: Path) -> list[Path]:
     # This app's data dir, and the crew data home holding it: ``ctx.data_dir`` is
     # ``<data home>/apps/<name>/data``, and the data home is where the built-in's
-    # check looked, so a shim anywhere in it stays refused.
-    data = data_dir.resolve()
-    roots = [data]
-    if data.parent.parent.name == "apps":
-        roots.append(data.parents[2])
+    # check looked, so a shim anywhere in it stays refused. The layout is read off
+    # the path as given and each root is then resolved, so a linked ``apps/`` still
+    # leaves the data home covered.
+    roots = [data_dir.resolve()]
+    if data_dir.parent.parent.name == "apps":
+        roots.append(data_dir.parents[2].resolve())
     return roots
 
 

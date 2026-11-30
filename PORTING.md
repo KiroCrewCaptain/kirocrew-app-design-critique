@@ -20,10 +20,11 @@ is a Kiro Crew change, not a change here.
   built-in record onto this one. The `version` started equal to the built-in's
   (`1.0.0`) and only moves up: adoption matches it against Kiro Crew's pin of one
   commit here, and a later commit's patch bump is what shows an adopted user the
-  update (see [Fixes since the port](#fixes-since-the-port)). `permissions`,
-  `skills`, `defaultEnabled`, `platform`, `tags`, `highlights`, `description`,
-  `useCases` and `configuration` are the built-in's; `tests/test_manifest_contract.py`
-  compares them with the built-in's manifest (`tests/fixtures/builtin-app.json`).
+  update (see [Fixes since the port](#fixes-since-the-port)). `permissions`
+  (plus `hiddenSessions` from `1.0.4`, gap 2), `skills`, `defaultEnabled`,
+  `platform`, `tags`, `highlights`, `description`, `useCases` and `configuration`
+  are the built-in's; `tests/test_manifest_contract.py` compares them with the
+  built-in's manifest (`tests/fixtures/builtin-app.json`).
   Like the built-in, the app declares no agent: the critic persona travels in the
   prompt (`ui/src/prompts.ts`) and runs on the host's default agent.
 - `skills/design-critique/`, byte for byte except one sentence of `SKILL.md`
@@ -52,7 +53,7 @@ is a Kiro Crew change, not a change here.
 | "See an example" images at `/app-assets/design-critique/samples/*.png` (`website/src/apps/design-critique/constants.ts:283`) | `ui/samples/*.png`, resolved against the bundle's own URL (`/apps/design-critique/ui/samples/`) | The gateway serves an app's `ui/` tree beside its bundle. |
 | App Store copy keys in the dashboard catalogs (`website/src/components/appstore/appManifest.ts:178-195`) | `l10n` block in `app.json` for the 11 non-English locales | The listing copy travels with the app. It is the `manifest` subtree of `ui/i18n/<locale>.json`, kept equal by a test. |
 | `"license": "MIT"` (`app.json:7`) | `"license": "Apache-2.0"` | The built-in's code shipped under Kiro Crew's Apache-2.0 licence, which is this repository's `LICENSE`; the manifest now says the same. Adoption does not compare it. |
-| No `minKiroCrewVersion` | `"minKiroCrewVersion": "0.13.0"` | The first release line that can carry App Kit level 1 (PR #27517, still open when this was written). Kiro Crew 0.12.0 has none of it: its `RouteRegistry.register_app_routes` skips any item that is not its own `AppRoute` ("skipping non-AppRoute item"), so every route of this app answers 404 there, the page loses its checklist and folder, repository and site critiques cannot start. The floor makes 0.12.0 refuse the install instead. |
+| No `minKiroCrewVersion` | `"minKiroCrewVersion": "0.15.0"` (`0.13.0` until `1.0.4`) | `0.13.0` was the first release line that can carry App Kit level 1 (PR #27517). Kiro Crew 0.12.0 has none of it: its `RouteRegistry.register_app_routes` skips any item that is not its own `AppRoute` ("skipping non-AppRoute item"), so every route of this app answers 404 there, the page loses its checklist and folder, repository and site critiques cannot start. From `1.0.4` the backend takes its gateway controls from the backend SDK at App Kit level 18, which no release before the 0.15.0 line has (0.13.x is at level 9, 0.14.x at 14): there every folder, repository and site critique would answer 503. The floor makes those releases refuse the install, or the update from `1.0.3`, which keeps working there, instead. |
 
 ## Gateway controls: the public backend SDK, through `backend/_host.py`
 
@@ -186,7 +187,7 @@ Changes that started in this repository rather than on the built-in.
 | Version | What a user sees | Here |
 |---|---|---|
 | `1.0.2` | A critique's failure lines (a reply in no readable format, a run that is no longer available, an upload that returned no files, a lost ask or scan, a run that did not finish) are translated; they were English literals the page showed as they were. The "didn't finish", "still working", more-than-20-screens, not-an-image, start-button, picker and "Unrecognised" lines, which every other catalog shipped in English, are translated too | `ui/src/DesignCritiquePage.tsx`, `ui/src/api.ts`, the catalogs, `ui/tests/DesignCritiqueErrorText.i18n.test.tsx` |
-| `1.0.4` | Nothing changes in use. The backend takes every gateway control from the public backend SDK instead of private module names (App Kit level 18), and runs each `git` / `node` child through the SDK's sandboxed run, which caps its output and kills its whole tree on a timeout or a cancel as before. Clones, probe captures and rendered screens are written to the app's own data directory (`ctx.data_dir`) instead of the data home's shared uploads folder; critiques saved earlier keep their images where they are. The manifest declares `permissions.hiddenSessions: true` and the page names itself (`embed_app`) when it opens or sends to a critique chat, so those chats stay off the session list without the built-in's seam | `backend/_host.py`, `backend/routes.py`, `app.json`, `ui/src/api.ts`, `tests/` |
+| `1.0.4` | Nothing changes in use on Kiro Crew 0.15.0 or later, the new `minKiroCrewVersion`; an older one keeps `1.0.3`. The backend takes every gateway control from the public backend SDK instead of private module names (App Kit level 18), and runs each `git` / `node` child through the SDK's sandboxed run, which caps its output and kills its whole tree on a timeout or a cancel as before. Clones, probe captures and rendered screens are written to the app's own data directory (`ctx.data_dir`) instead of the data home's shared uploads folder; critiques saved earlier keep their images where they are. The manifest declares `permissions.hiddenSessions: true` and the page names itself (`embed_app`) when it opens or sends to a critique chat, so those chats stay off the session list without the built-in's seam | `backend/_host.py`, `backend/routes.py`, `app.json`, `ui/src/api.ts`, `tests/` |
 
 ## Tests
 

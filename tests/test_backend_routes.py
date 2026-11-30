@@ -39,6 +39,50 @@ def test_register_routes_returns_the_builtins_route_table() -> None:
     assert all(callable(r.handler) for r in table)
 
 
+def test_register_routes_binds_the_contexts_data_dir(tmp_path: Path) -> None:
+    # Every file the app writes goes under the data dir the hook context hands over.
+    data = tmp_path / "home" / "apps" / "design-critique" / "data"
+    ctx = FakeCtx(data_dir=data)
+    routes.register_routes(ctx)
+    assert routes._data_root() == data
+    assert data.is_dir()
+    assert routes._clones_dir() == data / "dc-clones"
+    assert ctx.health.status == "healthy"
+
+
+@pytest.mark.parametrize("given", [None, "", "relative/data"])
+def test_no_absolute_data_dir_means_no_host_work(given: Any) -> None:
+    # An empty or relative path would resolve against the gateway's working directory.
+    ctx = FakeCtx(data_dir=given)
+    routes.register_routes(ctx)
+    assert routes._DATA_DIR is None
+    assert "ctx.data_dir" in routes._host_missing()
+    assert ctx.health.status == "degraded" and "ctx.data_dir" in ctx.health.issues[0]
+
+
+def _fake_tool(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("", encoding="utf-8")
+    return path
+
+
+def test_node_inside_the_data_home_is_never_resolved(monkeypatch, host: Path, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    # A shim this app's own flow could drop, in its data dir or anywhere in the data
+    # home that holds it, is refused; a node outside both resolves as before.
+    for var in ("KIROCREW_SCRATCH", "TMPDIR"):
+        monkeypatch.delenv(var, raising=False)
+    found: dict[str, str] = {}
+    monkeypatch.setattr(routes.shutil, "which", lambda name: found.get(name))
+    data = routes._DATA_DIR
+    assert data is not None and data.parents[2] == host
+    for shim in (data / "bin" / "node", host / "bin" / "node"):
+        found["node"] = str(_fake_tool(shim))
+        assert routes._tool("node") is None, shim
+    outside = _fake_tool(tmp_path / "toolchain" / "node")
+    found["node"] = str(outside)
+    assert routes._tool("node") == str(outside)
+
+
 def test_only_http_urls_are_renderable() -> None:
     assert routes._is_http_url("https://example.com")
     assert routes._is_http_url("http://localhost:3000")
