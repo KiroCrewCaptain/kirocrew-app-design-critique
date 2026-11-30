@@ -10,6 +10,14 @@ import type { Scope, SlotData } from './types'
 // a tool.
 const DC = '/api/apps/design-critique'
 
+/** The manifest name. It is also the mode of this app's throwaway worker slots,
+ *  and the `embed_app` each create names, so the gateway knows which app asks:
+ *  a request carries the person's own session, and the scoped client's `raw`
+ *  adds no app name. With `permissions.hiddenSessions` declared, that is what
+ *  lets the create keep the app's own mode, which holds its slots off the chat
+ *  sidebar and the session list. */
+const APP_ID = 'design-critique'
+
 /** Every request below goes through the host's scoped client (`useAppApi().raw`,
  *  bound at the page root by `bindAppApi`), so a path outside the manifest's
  *  `permissions.api` is refused in the browser before it is sent. `raw` resolves
@@ -36,7 +44,8 @@ const critiqueSendWire: SendWire = async (payload, signal) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: payload.message, slot: payload.slot, agent: AGENT, memory_mode: 'temporary', mode: 'design-critique',
+        message: payload.message, slot: payload.slot, agent: AGENT, memory_mode: 'temporary', mode: APP_ID,
+        embed_app: APP_ID,
       }),
       signal,
     })
@@ -108,18 +117,20 @@ async function pollJob<T>(base: string, jobId: string): Promise<T> {
 export const designCritiqueApi = {
   // Open a throwaway worker slot. memory_mode 'temporary' keeps it out of memory
   // snapshots; mode 'design-critique' keeps it OUT of the chat sidebar (the chat
-  // list only renders the default surface).
+  // list only renders the default surface). embed_app names this app as the one
+  // creating it (see APP_ID).
   openSlot: () =>
     postJson<{ key: string }>('/api/chat/slots', {
-      name: 'dc-' + Date.now(), agent: AGENT, memory_mode: 'temporary', mode: 'design-critique',
+      name: 'dc-' + Date.now(), agent: AGENT, memory_mode: 'temporary', mode: APP_ID, embed_app: APP_ID,
     }),
 
   getSlot: (slotKey: string) =>
     jsonFetch<SlotData>('/api/chat/slots/' + encodeURIComponent(slotKey)),
 
   // Fire a message at a slot through the chat-core transport. The body carries
-  // three fields the generic dashboard wire does not: memory_mode AND mode must
-  // be repeated here, not only at slot creation. POST /api/chat auto-creates a
+  // fields the generic dashboard wire does not: memory_mode AND mode (with the
+  // embed_app that lets a recreate keep that mode) must be repeated here, not
+  // only at slot creation. POST /api/chat auto-creates a
   // missing slot, and with neither in the body it falls back to the persistent
   // default with surface '' — so if the gateway restarts mid-run (the slot is in
   // memory, not on disk) the next send would silently recreate this critique

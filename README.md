@@ -156,10 +156,12 @@ giving it anything of your own.
 
 - **Where your data lives:** your screenshots are uploaded into Kiro Crew's
   uploads folder, `~/.kiro/crew/uploads/` (under `$KIROCREW_HOME` if you set it),
-  like any file you attach to a chat. Pictures the app takes itself are saved
-  there too (in `dc-render-…` folders), so your saved critiques keep their images.
-  Copies of repositories (`dc-clones/`) and trial pictures (`dc-probe-…`) are
-  deleted after an hour.
+  like any file you attach to a chat. Pictures the app takes itself are saved in
+  the app's own folder, `~/.kiro/crew/apps/design-critique/data/` (in `dc-render-…`
+  folders), so your saved critiques keep their images; critiques saved before
+  version 1.0.4 keep theirs in the uploads folder, where they were taken. Copies
+  of repositories (`dc-clones/`) and trial pictures (`dc-probe-…`) are kept in the
+  app's folder too and deleted after an hour.
 - **Your critique history** (the reports and your questions) is kept in this
   browser, not on the server, and the critique chats are hidden from your chat
   list.
@@ -228,7 +230,7 @@ the fixes carried since the port, and why.
 |---|---|
 | `app.json` | The app manifest, including the `ui` entry and the `l10n` listing copy |
 | `backend/routes.py` | In-gateway route hooks (`backend.hooks.routes`): `/method`, `/discover`, `/render` and their job polls |
-| `backend/_host.py` | Everything the backend takes from the gateway: the App Kit seams, and the pinned table of gateway functions that have no seam yet |
+| `backend/_host.py` | Everything the backend takes from the gateway: the App Kit seams, and the pinned table of the public backend SDK names it uses |
 | `skills/design-critique/` | The critique method (`SKILL.md`, `frameworks/main-checklist.md`) and the Node capture scripts |
 | `ui/src/` | The dashboard page (React), built against `@kirocrew/app-sdk` |
 | `ui/i18n/` | The page's strings in every language the dashboard ships |
@@ -242,30 +244,33 @@ the fixes carried since the port, and why.
 
 ### What it needs from Kiro Crew
 
-Kiro Crew 0.13.0 or later (`minKiroCrewVersion`), for App Kit level 1: an owner
+Kiro Crew 0.15.0 or later (`minKiroCrewVersion`): App Kit level 1 for an owner
 gate for an app's hooks (`ctx.require_owner`), the seam level (`ctx.sdk_level`)
-and route records the app defines itself. These seams are not in Kiro Crew 0.12.0,
+and route records the app defines itself, and level 18 for the backend SDK names
+below. An older Kiro Crew refuses to install this version, and keeps an earlier
+one it already runs. These seams are not in Kiro Crew 0.12.0,
 whose route registry skips this app's routes, so on 0.12.0 every route answers 404
 and folder, repository and site critiques cannot start; Kiro Crew refuses to
 install the app there. The seams come with Kiro Crew pull request
-[#27517](https://github.com/kirodotdev/KiroCrew/pull/27517), which is still open:
-this app needs the first release that includes it. No backend module imports
-`kiro_crew`. The app also uses a few gateway functions that
-have no App Kit seam yet: the sandbox every `git` and `node` child runs in, the
-public-address rule, the credential-path check and the data home.
-`backend/_host.py` resolves those by name, each with a stand-in that refuses, and
-`tests/test_no_host_imports.py` pins the list. When one is missing the app
-reports degraded health and screenshots still work, but the other modes refuse,
-each in its own way:
+[#27517](https://github.com/kirodotdev/KiroCrew/pull/27517). No backend module
+imports `kiro_crew`. Everything else the backend takes from the gateway is its
+public backend SDK (`kiro_crew.apps.backend_sdk`): the sandboxed run every `git`
+and `node` child goes through, the trusted `git`, the public-address rule and the
+credential-path check, at App Kit level 18 for the full set. Its files go in the
+app's own data folder (`ctx.data_dir`). `backend/_host.py` resolves each SDK name
+on its own, only from a Kiro Crew whose App Kit level publishes it, each with a
+stand-in that refuses, and `tests/test_no_host_imports.py` pins the list. When
+one is missing the app reports degraded health and screenshots still work, but
+the other modes refuse, each in its own way:
 
-- no sandbox or no data home: discover and render answer 503 `host_unsupported`
-  before touching a file;
+- no sandboxed run (App Kit level 17) or no data folder: discover and render
+  answer 503 `host_unsupported` before touching a file;
 - no public-address rule: every repository and site address is refused with
   "that URL can't be reviewed", except a site on this computer typed as
   `localhost`;
 - no credential-path check: every folder is refused with "that path is
   protected";
-- no trusted `git` resolver: a repository cannot be copied.
+- no trusted `git` resolver (App Kit level 18): a repository cannot be copied.
 
 ### Install from a clone
 
@@ -305,9 +310,9 @@ python -m pytest
 ```
 
 These need neither Kiro Crew nor the network. `tests/conftest.py` blocks any
-installed `kiro_crew`, and `tests/host_double.py` stands in for the gateway
-functions; `tests/test_host_stand_ins.py` runs without it, to pin that every
-stand-in refuses. The skill-script tests run the scripts under `node` and skip
+installed `kiro_crew`, and `tests/host_double.py` stands in for the backend SDK
+names and the data folder; `tests/test_host_stand_ins.py` runs without it, to pin
+that every stand-in refuses. The skill-script tests run the scripts under `node` and skip
 when it is missing.
 
 `tests/test_manifest_host_parser.py` checks `app.json` with Kiro Crew's own

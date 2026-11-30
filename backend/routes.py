@@ -3,7 +3,7 @@
 Served by the gateway's ``RouteRegistry`` from this app's ``backend.hooks.routes``
 (``register_routes(ctx)`` below returns the route table; each handler is called
 as ``handler(request, ctx)``). Everything taken from the gateway goes through
-``_host.py``.
+``_host.py``, and every file this app writes goes under its own ``ctx.data_dir``.
 
 These endpoints do every step that needs a shell or the filesystem — cloning a
 repo, discovering its routes, and rendering screens to PNGs — server-side, so the
@@ -21,7 +21,6 @@ Routes (browser-facing, same-origin authed):
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import hashlib
 import ipaddress
 import json
@@ -30,6 +29,7 @@ import os
 import re
 import shutil
 import socket
+import subprocess
 import threading
 import time
 import uuid
@@ -42,26 +42,23 @@ from aiohttp import web
 
 from . import _host
 
-# The gateway functions this app uses (see _host.py). Each is an attribute bag
-# whose names fall back to a refusing stand-in on a gateway without them.
-platform_compat = _host.SURFACES["platform_compat"]
-sandbox = _host.SURFACES["sandbox"]
-link_unfurl = _host.SURFACES["link_unfurl"]
-_security = _host.SURFACES["security"]
-_paths = _host.SURFACES["paths"]
+# The gateway's public backend SDK names this app uses (see _host.py): one
+# attribute bag whose names fall back to a refusing stand-in on a gateway
+# without them.
+sdk = _host.SDK
 
-
-def config_dir() -> Path:
-    """The gateway's data home (``KIROCREW_HOME``), read at call time."""
-    return Path(_paths.config_dir())
+# This app's own data directory (``ctx.data_dir``), bound by ``register_routes``.
+# Clones, probe captures and rendered screens all go under it; ``None`` until
+# the gateway hands one over, and host work is refused while it is.
+_DATA_DIR: Path | None = None
 
 
 def is_sensitive_path(path: str) -> bool:
-    return bool(_security.is_sensitive_path(path))
+    return bool(sdk.is_sensitive_path(path))
 
 
 def path_contains_sensitive(path: str) -> bool:
-    return bool(_security.path_contains_sensitive(path))
+    return bool(sdk.contains_sensitive_path(path))
 
 
 logger = logging.getLogger(__name__)
@@ -75,15 +72,11 @@ _SCRIPTS_DIR = _SKILL_DIR / "scripts"
 # A route path or discovery id can be anything; collapse to a safe filename stem.
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
-# Credential dot-dirs a local target may never be: the gateway's own shared set
-# (the one its other local-path guards use), so a directory added there reaches
-# this app too. The is_sensitive_path floor covers the crew home + governance
-# trust root; these are the plain dot-dirs it does not enumerate.
-_DENIED_ROOT_PARTS = _security.DENIED_ROOT_PARTS
-
 # Discover/capture scripts emit a small JSON manifest; this per-pipe cap guards a
 # runaway child (a pathological repo / huge render) from buffering into an OOM.
 _MAX_OUTPUT_BYTES = 32 * 1024 * 1024
+# The exit status ``_run`` reports for a child stopped at that cap.
+_STOPPED_RC = -1
 
 # Upper bounds on operator-supplied request fields, so an absurd URL/path/ref or a
 # flood of picks is refused with 400 before it reaches the filesystem or a
@@ -372,7 +365,7 @@ def _served_signature(build_dir: Path) -> _ServedToken | None:
                 d
                 for d in dirs
                 if not d.startswith(".")
-                and not platform_compat.is_link_or_junction(os.path.join(root, d))
+                and not sdk.is_link_or_junction(os.path.join(root, d))
             )
             # Each directory's own mtime feeds ``newest_mtime_ns`` but NOT the digest.
             # It has to feed the former because a DELETION leaves no file behind to
@@ -385,7 +378,7 @@ def _served_signature(build_dir: Path) -> _ServedToken | None:
             rel_root = os.path.relpath(root, build_dir)
             for name in sorted(files):
                 path = os.path.join(root, name)
-                if name.startswith(".") or platform_compat.is_link_or_junction(path):
+                if name.startswith(".") or sdk.is_link_or_junction(path):
                     continue
                 seen += 1
                 if seen > _SIGNATURE_MAX_FILES:
@@ -449,40 +442,54 @@ def _start_job(work: Callable[[], Awaitable[dict[str, Any]]]) -> str:
     return job_id
 
 
-def _uploads_dir() -> Path:
-    # Read at call time, not import: KIROCREW_HOME can relocate the data home and
-    # a dev instance does exactly that.
-    d = config_dir() / "uploads"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+def _bind_data_dir(data_dir: Any) -> None:
+    """Take this app's data directory from the hook context (``ctx.data_dir``).
+
+    Only an absolute path is taken: an empty or relative one would resolve against
+    the gateway's working directory, which is not this app's to write.
+    """
+    global _DATA_DIR
+    path = Path(data_dir) if isinstance(data_dir, (str, os.PathLike)) and str(data_dir) else None
+    _DATA_DIR = path if path is not None and path.is_absolute() else None
+
+
+def _data_root() -> Path:
+    # This app's own data directory: clones, probe captures and rendered screens.
+    # The built-in wrote them under the data home's shared uploads folder, which
+    # holds every chat's pasted pictures; an installed app keeps to its own.
+    if _DATA_DIR is None:
+        raise _host.HostUnavailable("this Kiro Crew gave Design Critique no data directory")
+    _DATA_DIR.mkdir(parents=True, exist_ok=True)
+    return _DATA_DIR
 
 
 def _clones_dir() -> Path:
-    d = _uploads_dir() / "dc-clones"
+    d = _data_root() / "dc-clones"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def _sweep_clones() -> None:
-    # TTL-sweep the throwaway transient dirs under uploads: each cloned repo under
-    # dc-clones/, plus per-probe (dc-probe-*) dirs. NOTE: dc-render-* is deliberately
-    # NOT swept — a saved critique's history entries reference those screenshot paths,
-    # so deleting them on a later scan would break history images (data loss).
+    # TTL-sweep the throwaway transient dirs under the data dir: each cloned repo
+    # under dc-clones/, plus per-probe (dc-probe-*) dirs. NOTE: dc-render-* is
+    # deliberately NOT swept — a saved critique's history entries reference those
+    # screenshot paths, so deleting them on a later scan would break history images
+    # (data loss).
     now = time.time()
     victims: list[Path] = []
     clones = _clones_dir()
     if clones.exists():
         victims += [c for c in clones.iterdir() if c.is_dir()]
-    uploads = _uploads_dir()
-    if uploads.exists():
-        victims += [c for c in uploads.iterdir() if c.is_dir() and c.name.startswith("dc-probe-")]
+    root = _data_root()
+    if root.exists():
+        victims += [c for c in root.iterdir() if c.is_dir() and c.name.startswith("dc-probe-")]
     removed: list[str] = []
     for child in victims:
         try:
             if now - child.stat().st_mtime > _CLONE_TTL_SEC:
                 # Counted as swept even if a file survives: the probe-cache purge below
                 # keys on this list, and a half-removed directory must not stay served.
-                platform_compat.rmtree_force(child)
+                sdk.rmtree_force(child)
                 removed.append(str(child))
         except OSError:
             continue
@@ -497,8 +504,8 @@ def _sweep_clones() -> None:
                 h
                 for h, rec in _PROBE_CACHE.items()
                 # Equality is exhaustive: a record's dir is always the dc-probe-*
-                # dir _probe_put was handed, a direct child of uploads, and every
-                # sweep victim is a top-level dir under the same parent.
+                # dir _probe_put was handed, a direct child of the data dir, and
+                # every sweep victim is a top-level dir under the same parent.
                 if rec.get("dir") in removed
             ]
             for h in stale_handles:
@@ -515,20 +522,25 @@ def _tool(name: str) -> str | None:
     # Resolve to an absolute path and invoke children by it, so a shim planted
     # later on PATH cannot intercept the gateway's node/git.
     if name == "git":
-        # git is a system tool: resolve it off PATH entirely via the shared
+        # git is a system tool: resolve it off PATH entirely via the gateway's
         # trusted resolver, so an agent-planted PATH shim can never be spawned.
-        return platform_compat.trusted_git_bin()
+        return sdk.trusted_git_bin()
     p = shutil.which(name)
     if not p or not os.path.isabs(p):
         return None
     # node legitimately lives outside the trusted system dirs (nvm, Homebrew), so
     # it stays PATH-resolved to preserve resolution on normal dev/prod installs —
-    # but reject a hit inside a root THIS app can write (the crew data home and
-    # the session scratch dir), which is where its own flow could drop a shim.
-    # System / nvm / Homebrew node is outside those, so behavior is unchanged.
+    # but reject a hit inside a root THIS app can write (its data dir, the crew
+    # data home that holds it, and the session scratch dir), which is where its
+    # own flow could drop a shim. System / nvm / Homebrew node is outside those,
+    # so behavior is unchanged. With no data dir there is nothing to check
+    # against, so nothing is resolved.
+    data_dir = _DATA_DIR
+    if data_dir is None:
+        return None
     try:
         resolved = Path(p).resolve()
-        writable_roots = [config_dir().resolve()]
+        writable_roots = _data_writable_roots(data_dir)
         for _var in ("KIROCREW_SCRATCH", "TMPDIR"):
             _v = os.environ.get(_var)
             if _v:
@@ -544,6 +556,18 @@ def _tool(name: str) -> str | None:
     return p
 
 
+def _data_writable_roots(data_dir: Path) -> list[Path]:
+    # This app's data dir, and the crew data home holding it: ``ctx.data_dir`` is
+    # ``<data home>/apps/<name>/data``, and the data home is where the built-in's
+    # check looked, so a shim anywhere in it stays refused. The layout is read off
+    # the path as given and each root is then resolved, so a linked ``apps/`` still
+    # leaves the data home covered.
+    roots = [data_dir.resolve()]
+    if data_dir.parent.parent.name == "apps":
+        roots.append(data_dir.parents[2].resolve())
+    return roots
+
+
 def _node() -> str | None:
     return _tool("node")
 
@@ -551,12 +575,17 @@ def _node() -> str | None:
 def _is_sensitive_dir(p: Path) -> bool:
     # A local target must never let the renderer walk a credential directory.
     # `is_sensitive_path` / `path_contains_sensitive` cover the crew home and the
-    # governance trust root; the explicit dot-dir set mirrors design_tweak's
-    # local-path guard for the credential dirs that floor does not enumerate.
+    # governance trust root; the gateway's DENIED_ROOT_PARTS (the set its other
+    # local-path guards use, so a directory added there reaches this app too) is
+    # the credential dot-dirs that floor does not enumerate. A gateway without
+    # that set protects every path.
     s = str(p)
     if is_sensitive_path(s) or path_contains_sensitive(s):
         return True
-    return any(part in _DENIED_ROOT_PARTS for part in p.parts)
+    denied = sdk.DENIED_ROOT_PARTS
+    if denied is None:
+        return True
+    return any(part in denied for part in p.parts)
 
 
 def _is_http_url(u: str) -> bool:
@@ -615,13 +644,13 @@ async def _resolve_vetted(u: str, allow_loopback: bool = True) -> list[str] | No
                 continue
             return None
         # Delegate the public/non-public decision to the single owner of the
-        # address rule (link_unfurl.address_is_not_public): it fails closed, and
+        # address rule (the gateway's address_is_not_public): it fails closed, and
         # already handles the is_global carve-outs a per-channel re-enumeration
         # keeps missing — CGNAT 100.64.0.0/10, IPv6 site-local fec0::/10 (which
         # reports is_global True), plus canonicalize_ip's 6to4 / IPv4-mapped
         # normalization. Loopback is handled above because this app allows a
         # localhost preview, which that owner (correctly) rejects.
-        if link_unfurl.address_is_not_public(addr):
+        if sdk.address_is_not_public(addr):
             return None
         ips.append(addr)
     return ips or None
@@ -642,7 +671,7 @@ async def _owner_gate(
     """Owner gate for the host-touching POSTs (discover, render).
 
     Both start host work: a git clone, a route scan over a host directory, a
-    headless Chromium run, PNGs written under the owner's data home. So a
+    headless Chromium run, PNGs written under this app's data dir. So a
     dashboard caller must be the owner, and gets the host's 403 ``owner_only``
     otherwise (``ctx.require_owner``; a gateway without it refuses everyone).
     A request with no app claim is judged the same way, so a missing claim
@@ -656,8 +685,12 @@ async def _owner_gate(
 
 
 def _host_missing() -> list[str]:
-    # The gateway functions host work cannot run without (see _host.py).
-    return _host.missing_for_host_work()
+    # What host work cannot run without: the gateway's sandboxed run (see _host.py)
+    # and this app's own data directory, the only place it writes.
+    missing = _host.missing_for_host_work()
+    if _DATA_DIR is None:
+        missing.append("ctx.data_dir")
+    return missing
 
 
 def _host_unsupported(missing: list[str]) -> web.Response:
@@ -683,89 +716,53 @@ async def _json_object(
     return body, None
 
 
-async def _read_capped(stream: asyncio.StreamReader | None, limit: int) -> tuple[bytes, bool]:
-    if stream is None:
-        return b"", False
-    buf = bytearray()
-    while True:
-        chunk = await stream.read(65536)
-        if not chunk:
-            return bytes(buf), False
-        buf.extend(chunk)
-        if len(buf) > limit:
-            return bytes(buf[:limit]), True
-
-
 async def _run(
     cmd: list[str], timeout: int, env: dict[str, str] | None = None
 ) -> tuple[int, str, str]:
     """Run a subprocess off the event loop, killing it if it overruns time or output."""
-    # Route through the sandbox chokepoint (security-review 92e24570): cmd is
+    # Route through the gateway's sandboxed run (security-review 92e24570): cmd is
     # agent-influenced (repo URL / local path / preview URL), so the child gets OS
     # filesystem isolation + a credential-scrubbed env on top of the PATH pin and
     # git-config neutralization _script_env already applies. "standard" mode leaves
     # network egress and exec intact — the git clone still reaches its pinned IP and
     # the node/Chromium render still runs — hiding only credential dirs, not the
     # clone/render dirs, the bundled scripts, or the project under review.
-    wrapped, run_env, cleanup = await sandbox.sandboxed_spawn_argv_async(
-        cmd,
-        mode="standard",
-        env=env,
-        _prepare=sandbox.sandboxed_spawn_argv,
-    )
+    #
+    # The gateway's run owns the rest of the child's life: the RLIMIT ceiling the
+    # sandbox audit requires of every routed spawn, a process group of its own so a
+    # timeout or a cancelled request (the browser navigated away mid-scan) kills the
+    # whole git/Playwright tree (taskkill /T on Windows), the per-pipe cap (the
+    # scripts emit a small JSON manifest, so a child that floods stdout/stderr is a
+    # runaway and must not buffer into an OOM), and the removal of the launcher the
+    # sandbox materialized for this spawn.
     try:
-        # create_subprocess_limited applies the RLIMIT ceiling post-exec (fork-bomb /
-        # FD / mem / CPU) that the sandbox audit requires of every routed spawn.
-        proc = await sandbox.create_subprocess_limited(
-            *wrapped,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            env=run_env,
-            # Own process group so the tree kill in kill_and_reap reaches the whole
-            # child tree (the node capture script's Chromium), not just node.
-            # Windows silently ignores start_new_session, so the equivalent there is
-            # CREATE_NEW_PROCESS_GROUP, which is what makes the tree taskkill /T-reapable.
-            # platform_compat.CREATE_NEW_PROCESS_GROUP is 0 on POSIX, where a non-zero
-            # creationflags would be rejected outright.
-            start_new_session=platform_compat.IS_POSIX,
-            creationflags=platform_compat.CREATE_NEW_PROCESS_GROUP,
+        done = await sdk.run_sandboxed_async(
+            cmd,
+            mode="standard",
+            env=env,
+            timeout=timeout,
+            max_output_bytes=_MAX_OUTPUT_BYTES,
         )
-        try:
-            # Read both pipes concurrently (avoids a full-buffer deadlock) with a
-            # per-pipe cap: the scripts emit a small JSON manifest, so a child that
-            # floods stdout/stderr is a runaway and must not buffer into an OOM.
-            (out, out_over), (err, err_over) = await asyncio.wait_for(
-                asyncio.gather(
-                    _read_capped(proc.stdout, _MAX_OUTPUT_BYTES),
-                    _read_capped(proc.stderr, _MAX_OUTPUT_BYTES),
-                ),
-                timeout,
-            )
-        except (asyncio.TimeoutError, asyncio.CancelledError):
-            # A timeout OR a cancelled request (the browser navigated away mid-scan)
-            # must not leave the git/Playwright child tree running server-side.
-            # kill_and_reap kills the whole tree (POSIX process group + Windows
-            # taskkill /T) and reaps under a bound.
-            await platform_compat.kill_and_reap(proc)
-            raise
-        if out_over or err_over:
-            await platform_compat.kill_and_reap(proc)
-            logger.warning(
-                "design-critique subprocess output exceeded %d bytes; killed",
-                _MAX_OUTPUT_BYTES,
-            )
-        else:
-            await proc.wait()
+    except subprocess.TimeoutExpired:
+        # The tree is already killed and reaped. Raised as before, so a job reports
+        # the overrun with no command line in its error.
+        raise asyncio.TimeoutError() from None
+    except sdk.OutputLimitExceeded as over:
+        logger.warning(
+            "design-critique subprocess output exceeded %d bytes; killed",
+            _MAX_OUTPUT_BYTES,
+        )
+        # A stopped child is a failed one: what it wrote before the cap is kept.
         return (
-            proc.returncode or 0,
-            out.decode("utf-8", "replace"),
-            err.decode("utf-8", "replace"),
+            _STOPPED_RC,
+            over.stdout.decode("utf-8", "replace"),
+            over.stderr.decode("utf-8", "replace"),
         )
-    finally:
-        # Unlink the temp launcher/profile the sandbox materialized for this spawn.
-        if cleanup:
-            with contextlib.suppress(OSError):
-                os.unlink(cleanup)
+    return (
+        done.returncode or 0,
+        done.stdout.decode("utf-8", "replace"),
+        done.stderr.decode("utf-8", "replace"),
+    )
 
 
 def _script_env() -> dict[str, str]:
@@ -896,7 +893,7 @@ async def _discover_from_dir(directory: Path, handle: str) -> dict[str, Any]:
     seeable: dict[str, bool] = {}
     cannot_see: list[str] = []
     if routes:
-        probe_base = await asyncio.to_thread(_uploads_dir)
+        probe_base = await asyncio.to_thread(_data_root)
         probe_out = probe_base / f"dc-probe-{uuid.uuid4().hex[:12]}"
         await asyncio.to_thread(probe_out.mkdir, parents=True, exist_ok=True)
         csv = ",".join(str(r.get("path", "")) for r in routes[:20] if r.get("path"))
@@ -1106,7 +1103,7 @@ async def _discover_repo_job(value: str, vetted: list[str], git_bin: str) -> dic
         # now instead of waiting for the TTL sweep, so repeated failures cannot
         # accumulate and exhaust disk (ENOSPC). This does not change the success
         # path — a good clone is kept and rendered as before.
-        await asyncio.to_thread(platform_compat.rmtree_force, target)
+        await asyncio.to_thread(sdk.rmtree_force, target)
         # GitHub says "Repository not found" for both a missing repo and a private
         # one you cannot read; do not guess which.
         return {
@@ -1406,7 +1403,7 @@ async def _render_capture_job(
         # every returned path lives in out_dir, adopted copies included. On any
         # no-screen exit (failed capture, empty result) nothing references it and the
         # TTL sweep skips dc-render-*, so drop it here to keep repeated failures from
-        # exhausting upload storage.
+        # exhausting the data dir's storage.
         if not screens:
             await asyncio.to_thread(shutil.rmtree, out_dir, ignore_errors=True)
 
@@ -1494,7 +1491,7 @@ async def _handle_render(request: web.Request, ctx: Any) -> web.StreamResponse:
         # captured (whose file still exists) — but only when the build output the
         # probe served still carries the token recorded then, so a rebuild between
         # /discover and /render is re-captured rather than served a stale image.
-        # Reused PNG paths come from the probe dir the server created under uploads,
+        # Reused PNG paths come from the probe dir the server created under the data dir,
         # so they need no extra path validation beyond the exists() check. Every
         # filesystem touch goes through asyncio.to_thread, like the rest of this
         # handler, so a stale NFS/UNC mount cannot freeze the gateway loop. This
@@ -1530,8 +1527,8 @@ async def _handle_render(request: web.Request, ctx: Any) -> web.StreamResponse:
         # An out dir is created either way: the reused PNGs are adopted into it so
         # every path this render hands the client (and history keeps) lives in the
         # never-swept dc-render-* dir.
-        uploads_base = await asyncio.to_thread(_uploads_dir)
-        out_dir = uploads_base / f"dc-render-{uuid.uuid4().hex[:12]}"
+        render_base = await asyncio.to_thread(_data_root)
+        out_dir = render_base / f"dc-render-{uuid.uuid4().hex[:12]}"
         await asyncio.to_thread(out_dir.mkdir, parents=True, exist_ok=True)
 
         # Adopt BEFORE deciding what is uncovered, so a copy that fails falls back to a
@@ -1580,8 +1577,8 @@ async def _handle_render(request: web.Request, ctx: Any) -> web.StreamResponse:
         # cannot resolve to an internal address on Chromium's own lookup (mirrors
         # the git-clone curloptResolve pin).
         bhost = urlparse(base).hostname or ""
-        uploads_base = await asyncio.to_thread(_uploads_dir)
-        out_dir = uploads_base / f"dc-render-{uuid.uuid4().hex[:12]}"
+        render_base = await asyncio.to_thread(_data_root)
+        out_dir = render_base / f"dc-render-{uuid.uuid4().hex[:12]}"
         await asyncio.to_thread(out_dir.mkdir, parents=True, exist_ok=True)
         cmd = [
             node,
@@ -1624,9 +1621,11 @@ def register_routes(ctx: Any) -> list[_host.Route]:
 
     Paths are relative; the gateway serves them under ``/api/apps/design-critique``,
     the same URLs the built-in registered. A disabled app's routes are taken down
-    by the gateway, so no handler checks the enabled state. A gateway that lacks a
-    seam or host function this app needs is reported through ``ctx.health``.
+    by the gateway, so no handler checks the enabled state. The context's
+    ``data_dir`` is where this app writes. A gateway that lacks a seam or backend
+    SDK name this app needs is reported through ``ctx.health``.
     """
+    _bind_data_dir(getattr(ctx, "data_dir", None))
     issues: list[str] = []
     if _host.sdk_level(ctx) < _host.REQUIRED_SDK_LEVEL:
         issues.append(
@@ -1634,6 +1633,8 @@ def register_routes(ctx: Any) -> list[_host.Route]:
             "dashboard caller (no owner gate)"
         )
     missing = _host.missing()
+    if _DATA_DIR is None:
+        missing.append("ctx.data_dir")
     if missing:
         issues.append("gateway functions missing (" + ", ".join(missing) + ")")
     health = getattr(ctx, "health", None)

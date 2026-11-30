@@ -2,7 +2,7 @@
 
 ``POST /discover`` and ``POST /render`` start host work: a git clone, a route
 scan and a headless Chromium run over a host directory, and PNGs written under
-the owner's data home. So a dashboard caller that is not the owner, and a request
+this app's data directory. So a dashboard caller that is not the owner, and a request
 that carries no app claim at all, get the shared 403 ``owner_only`` and never
 reach the job start. The owner still starts the job.
 
@@ -47,9 +47,8 @@ UNGRANTED = "ungranted-app"
 
 
 @pytest.fixture
-def started(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
-    """Enable the app, isolate the data home, grant one foreign app, record job starts."""
-    monkeypatch.setattr(routes, "config_dir", lambda: tmp_path / "home")
+def started(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Record job starts; the host double already gives the app a throwaway data dir."""
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node-not-run")
     calls: list[str] = []
 

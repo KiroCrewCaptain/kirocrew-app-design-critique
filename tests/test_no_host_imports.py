@@ -1,18 +1,17 @@
 """What the backend takes from Kiro Crew, pinned.
 
-The gateway's public surface for an app is the ``AppContext`` its hooks get and
-the structural route records the registry accepts. A ``kiro_crew`` import pins
-the app to one wheel's private module layout, and the first release that moves
-that module breaks every installed copy at load time.
+The gateway's public surface for an app is the ``AppContext`` its hooks get, the
+structural route records the registry accepts, and the public backend SDK
+(``kiro_crew.apps.backend_sdk``) for the host controls no context seam carries.
+A ``kiro_crew`` import of any other module pins the app to one wheel's private
+module layout, and the first release that moves that module breaks every
+installed copy at load time.
 
-This app still needs gateway functions that have no App Kit seam yet (the
-sandboxed subprocess spawn, the public-address rule, the credential-path floor,
-the data home; PORTING.md, "Remaining gaps"). So the rule here is narrower than
-"never": no backend module imports ``kiro_crew``, and the one module that names
-it, ``backend/_host.py``, does so only through its ``HOST_FUNCTIONS`` table,
-resolved name by name with a refusing stand-in for each. A new reach into the
-host therefore changes the table pinned below, in review, with the gap it
-creates.
+So: no backend module imports ``kiro_crew``, and the one module that names it,
+``backend/_host.py``, names only the backend SDK package, whose names it resolves
+one by one from its ``SDK_NAMES`` table, each at the App Kit level that publishes
+it, with a refusing stand-in for each. A new reach into the host therefore changes
+the table pinned below, in review.
 """
 
 from __future__ import annotations
@@ -26,28 +25,18 @@ from backend import _host
 
 BACKEND = Path(__file__).resolve().parents[1] / "backend"
 
+#: Every backend SDK name the backend uses, with the App Kit level it needs
+#: (``run_sandboxed_async`` at 17 for its ``max_output_bytes`` keyword).
 PINNED = {
-    "platform_compat": (
-        "kiro_crew.platform_compat",
-        (
-            "trusted_git_bin",
-            "is_link_or_junction",
-            "rmtree_force",
-            "kill_and_reap",
-            "IS_POSIX",
-            "CREATE_NEW_PROCESS_GROUP",
-        ),
-    ),
-    "sandbox": (
-        "kiro_crew.sandbox",
-        ("sandboxed_spawn_argv_async", "sandboxed_spawn_argv", "create_subprocess_limited"),
-    ),
-    "link_unfurl": ("kiro_crew.link_unfurl", ("address_is_not_public",)),
-    "security": (
-        "kiro_crew.security",
-        ("DENIED_ROOT_PARTS", "is_sensitive_path", "path_contains_sensitive"),
-    ),
-    "paths": ("kiro_crew.config.paths", ("config_dir",)),
+    "run_sandboxed_async": 17,
+    "OutputLimitExceeded": 17,
+    "trusted_git_bin": 18,
+    "address_is_not_public": 14,
+    "DENIED_ROOT_PARTS": 17,
+    "is_sensitive_path": 7,
+    "contains_sensitive_path": 7,
+    "is_link_or_junction": 7,
+    "rmtree_force": 7,
 }
 
 
@@ -95,17 +84,35 @@ class TestNoHostImports(unittest.TestCase):
             with self.subTest(module=path.name):
                 literals = _kiro_crew_literals(path)
                 if path.name == "_host.py":
-                    self.assertEqual(sorted(literals), sorted(m for m, _ in PINNED.values()))
+                    self.assertEqual(literals, ["kiro_crew.apps.backend_sdk"])
                 else:
                     self.assertEqual(literals, [])
 
     def test_the_host_table_is_pinned(self) -> None:
-        self.assertEqual(_host.HOST_FUNCTIONS, PINNED)
+        self.assertEqual(_host.BACKEND_SDK, "kiro_crew.apps.backend_sdk")
+        self.assertEqual(_host.SDK_NAMES, PINNED)
 
     def test_every_host_name_has_a_stand_in(self) -> None:
-        for surface, (_module, names) in PINNED.items():
-            with self.subTest(surface=surface):
-                self.assertEqual(set(_host._STAND_INS[surface]), set(names))
+        self.assertEqual(set(_host._STAND_INS), set(PINNED))
+
+    def test_the_sandboxed_run_is_required_for_host_work(self) -> None:
+        self.assertEqual(
+            _host.REQUIRED_FOR_HOST_WORK, ("run_sandboxed_async", "OutputLimitExceeded")
+        )
+
+    def test_the_backend_reaches_the_sdk_only_through_the_table(self) -> None:
+        # Every ``sdk.<name>`` the routes read is a pinned name, so no call can reach
+        # a backend SDK name the level check and the stand-ins do not cover.
+        tree = ast.parse((BACKEND / "routes.py").read_text(encoding="utf-8"))
+        used = {
+            node.attr
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "sdk"
+        }
+        self.assertTrue(used)
+        self.assertLessEqual(used, set(PINNED))
 
     def test_the_scan_sees_each_import_form(self) -> None:
         """The detector itself: every spelling it must catch is caught."""

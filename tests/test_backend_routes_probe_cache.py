@@ -301,7 +301,7 @@ def test_served_signature_refuses_a_junctioned_directory(tmp_path) -> None:
     if IS_WINDOWS:
         assert not os.path.islink(build / "vendor")
         assert os.path.isdir(build / "vendor")
-    assert routes.platform_compat.is_link_or_junction(build / "vendor")
+    assert routes.sdk.is_link_or_junction(build / "vendor")
 
     # Only the DIGEST can hold still across the link's creation: that writes a new
     # entry into dist/, and newest_mtime_ns reads directory mtimes on purpose.
@@ -347,7 +347,7 @@ def test_probe_build_dir_matches_a_relative_project_dir(monkeypatch, tmp_path) -
 
 
 def test_sweep_purges_probe_cache_entry_when_dir_swept(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     aged = time.time() - routes._CLONE_TTL_SEC - 60
     probe_dir = tmp_path / "dc-probe-old"
@@ -373,7 +373,7 @@ async def test_render_all_covered_skips_capture_subprocess(monkeypatch, tmp_path
     # When the probe covered every pick, /render must NOT spawn the capture
     # subprocess and must return the reused PNG paths in pick order.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "dc-clones" / "clone42"
     proj.mkdir(parents=True)
@@ -439,7 +439,7 @@ async def test_render_mixed_reuse_captures_only_uncovered(monkeypatch, tmp_path)
     # One pick covered by the probe, one not: the capture --routes CSV must contain
     # ONLY the uncovered ref, and the result merges reused + fresh in pick order.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "dc-clones" / "clone7"
     proj.mkdir(parents=True)
@@ -496,7 +496,7 @@ async def test_render_covered_png_deleted_falls_back_to_fresh(monkeypatch, tmp_p
     # between /discover and /render (e.g. swept). That pick must be treated as
     # UNCOVERED — it lands in the fresh capture --routes CSV — rather than reused.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "dc-clones" / "clone-gone"
     proj.mkdir(parents=True)
@@ -578,7 +578,7 @@ async def test_render_failed_adoption_falls_back_to_a_fresh_capture(monkeypatch,
     # uncovered and captured fresh. Reporting "could not see" instead would turn a
     # render that always worked before into zero screens.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "dc-clones" / "clone-race"
     proj.mkdir(parents=True)
@@ -633,7 +633,7 @@ async def test_render_local_does_not_read_a_foreign_handles_cache(monkeypatch, t
     # it off the raw handle and a local render for project B reads repo-A's entry and
     # hands back A's screenshots as B's screens.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     other = tmp_path / "dc-clones" / "clone-a"
     other.mkdir(parents=True)
@@ -683,7 +683,7 @@ async def test_render_local_reuses_its_own_cache_entry(monkeypatch, tmp_path) ->
     # the discovered project must still find its entry, whether the client echoes the
     # "local:<path>" handle back or sends only `value`.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     target = tmp_path / "project-b"
     target.mkdir()
@@ -730,7 +730,7 @@ async def test_render_past_the_reuse_window_recaptures(monkeypatch, tmp_path) ->
     # reused capture can be. An entry aged past it must be re-captured even though its
     # dir, its PNG and its signature are all still perfectly valid.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "dc-clones" / "clone-aged"
     proj.mkdir(parents=True)
@@ -778,7 +778,7 @@ async def test_render_unknown_signature_is_not_a_match(monkeypatch, tmp_path) ->
     # a build dir deleted between /discover and /render is no evidence the bytes the
     # probe captured still stand, so reuse must be refused rather than permitted.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "dc-clones" / "clone-unknown"
     proj.mkdir(parents=True)
@@ -824,7 +824,7 @@ async def test_render_staleness_mismatch_recaptures_all(monkeypatch, tmp_path) -
     # already-existing dist/, which leaves the root's own st_mtime untouched (the
     # test asserts that below), so only a token over the build output catches it.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "dc-clones" / "clone9"
     proj.mkdir(parents=True)
@@ -890,7 +890,7 @@ async def test_discover_from_dir_retains_probe_and_caches(monkeypatch, tmp_path,
     # A probe that produced a usable screen must RETAIN its dir and cache the
     # route->PNG map keyed by the handle when the build predates capture.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "proj"
     build = proj / "dist"
@@ -1009,7 +1009,7 @@ def test_sweep_bounds_the_ordering_stamp_map(monkeypatch, tmp_path) -> None:  # 
     # A stamp is not tied to a retained dir, so without its own bound the map would grow
     # one entry per repo discovery forever (each is a fresh clone id).
     _reset_probe_cache(monkeypatch)
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     fresh = routes._probe_claim("clone-fresh")
     routes._PROBE_STARTS["clone-ancient"] = fresh - int((routes._CLONE_TTL_SEC + 60) * 1e9)
     routes._sweep_clones()
@@ -1025,7 +1025,7 @@ async def test_rediscovery_with_nothing_reusable_evicts_the_prior_entry(monkeypa
     # serve the older capture for a project whose discovery just failed. The prior
     # token can still match, so nothing downstream would notice.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "proj"
     build = proj / "dist"
@@ -1059,7 +1059,7 @@ async def test_rediscovery_evicts_even_when_it_never_reaches_the_probe(monkeypat
     # any store: a node/git failure, a timeout, an exception the job wrapper catches.
     # A stale entry surviving one of those is invisible downstream, because its token
     # can still match and /render would serve the earlier capture.
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "proj"
     build = proj / "dist"
@@ -1096,7 +1096,7 @@ async def test_rediscovery_with_no_routes_evicts_the_prior_entry(monkeypatch, tm
     # probe block entirely — the eviction is a single exit precisely so this path cannot
     # forget it.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "proj"
     proj.mkdir()
@@ -1122,7 +1122,7 @@ async def test_discover_does_not_cache_when_a_file_is_deleted_mid_capture(monkey
     # read directory mtimes too. Only the directory's mtime is moved here, so the test
     # fails if that stat is dropped.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "proj"
     build = proj / "dist"
@@ -1171,7 +1171,7 @@ async def test_discover_does_not_cache_when_a_build_lands_mid_capture(monkeypatc
     # token describing the NEW bytes and the PNGs depicting the old ones — and /render
     # would find the token matching and serve them. Nothing may be cached in that case.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "proj"
     build = proj / "dist"
@@ -1224,7 +1224,7 @@ async def test_discover_does_not_cache_a_gated_screen(monkeypatch, tmp_path, cap
     # check keys on the per-screen `overlay`, not the `blockedBy` summary (absent here,
     # since the script only sets that when one overlay covers most screens).
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "proj"
     build = proj / "dist"
@@ -1289,7 +1289,7 @@ async def test_discover_does_not_cache_a_screen_taller_than_the_viewport(monkeyp
     # fresh. `None` stands for a manifest that predates the flag: absent must read as
     # "cannot vouch", never as permission to reuse.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "proj"
     build = proj / "dist"
@@ -1349,7 +1349,7 @@ async def test_discover_from_dir_drops_probe_when_build_dir_is_foreign(monkeypat
     # taken over an unrelated tree would stand still and permit reuse of a stale PNG
     # for the whole TTL. The probe dir is dropped rather than leaked to the sweep.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "proj"
     proj.mkdir()
@@ -1380,7 +1380,7 @@ async def test_discover_from_dir_drops_probe_when_build_dir_is_foreign(monkeypat
 async def test_discover_from_dir_drops_empty_probe(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     # A probe with no usable screen must delete its dir immediately and cache nothing.
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     _reset_probe_cache(monkeypatch)
     proj = tmp_path / "proj"
     proj.mkdir()

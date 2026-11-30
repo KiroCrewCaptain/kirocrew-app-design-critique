@@ -8,7 +8,8 @@
  * turn had never started. Now:
  *
  *   - the wire posts to `/api/chat?ws=1` and keeps the slot-recreation fields
- *     (`agent`, `memory_mode`, `mode`) the app depends on after a gateway restart;
+ *     (`agent`, `memory_mode`, `mode`, and the `embed_app` that lets a recreate
+ *     keep that mode) the app depends on after a gateway restart;
  *   - `refused` REJECTS (nothing is running; the page's failWith reports it
  *     and drops the pending critique, as it did for a non-2xx); a fetch
  *     rejection is `indeterminate()` on this wire, so `transport-error` has no
@@ -44,6 +45,7 @@ describe('designCritiqueApi.send — the transport receipt decides', () => {
       agent: 'kirocrew',
       memory_mode: 'temporary',
       mode: 'design-critique',
+      embed_app: 'design-critique',
     })
   })
 

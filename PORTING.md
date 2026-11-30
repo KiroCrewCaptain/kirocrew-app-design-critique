@@ -20,19 +20,20 @@ is a Kiro Crew change, not a change here.
   built-in record onto this one. The `version` started equal to the built-in's
   (`1.0.0`) and only moves up: adoption matches it against Kiro Crew's pin of one
   commit here, and a later commit's patch bump is what shows an adopted user the
-  update (see [Fixes since the port](#fixes-since-the-port)). `permissions`,
-  `skills`, `defaultEnabled`, `platform`, `tags`, `highlights`, `description`,
-  `useCases` and `configuration` are the built-in's; `tests/test_manifest_contract.py`
-  compares them with the built-in's manifest (`tests/fixtures/builtin-app.json`).
+  update (see [Fixes since the port](#fixes-since-the-port)). `permissions`
+  (plus `hiddenSessions` from `1.0.4`, gap 2), `skills`, `defaultEnabled`,
+  `platform`, `tags`, `highlights`, `description`, `useCases` and `configuration`
+  are the built-in's; `tests/test_manifest_contract.py` compares them with the
+  built-in's manifest (`tests/fixtures/builtin-app.json`).
   Like the built-in, the app declares no agent: the critic persona travels in the
   prompt (`ui/src/prompts.ts`) and runs on the host's default agent.
 - `skills/design-critique/`, byte for byte except one sentence of `SKILL.md`
   (below): the checklist and the six capture scripts.
 - Every route's method, path, validation and response shape, the job registry,
   the probe-PNG cache, the SSRF checks and DNS pins, the `git clone` hardening,
-  the clone/probe TTL sweep, and the data location: clones and probe dirs under
-  `<data home>/uploads/dc-clones` and `dc-probe-*`, renders under
-  `<data home>/uploads/dc-render-*`, so a user's saved critiques keep their images.
+  and the clone/probe TTL sweep. The data location carried over until `1.0.4`,
+  which moved it to the app's own data directory (see
+  [Changes made here](#changes-made-here)).
 - The page's markup, inline styles and behaviour (`ui/src/`), and its strings
   in all 12 dashboard locales.
 
@@ -52,51 +53,47 @@ is a Kiro Crew change, not a change here.
 | "See an example" images at `/app-assets/design-critique/samples/*.png` (`website/src/apps/design-critique/constants.ts:283`) | `ui/samples/*.png`, resolved against the bundle's own URL (`/apps/design-critique/ui/samples/`) | The gateway serves an app's `ui/` tree beside its bundle. |
 | App Store copy keys in the dashboard catalogs (`website/src/components/appstore/appManifest.ts:178-195`) | `l10n` block in `app.json` for the 11 non-English locales | The listing copy travels with the app. It is the `manifest` subtree of `ui/i18n/<locale>.json`, kept equal by a test. |
 | `"license": "MIT"` (`app.json:7`) | `"license": "Apache-2.0"` | The built-in's code shipped under Kiro Crew's Apache-2.0 licence, which is this repository's `LICENSE`; the manifest now says the same. Adoption does not compare it. |
-| No `minKiroCrewVersion` | `"minKiroCrewVersion": "0.13.0"` | The first release line that can carry App Kit level 1 (PR #27517, still open when this was written). Kiro Crew 0.12.0 has none of it: its `RouteRegistry.register_app_routes` skips any item that is not its own `AppRoute` ("skipping non-AppRoute item"), so every route of this app answers 404 there, the page loses its checklist and folder, repository and site critiques cannot start. The floor makes 0.12.0 refuse the install instead. |
+| No `minKiroCrewVersion` | `"minKiroCrewVersion": "0.15.0"` (`0.13.0` until `1.0.4`) | `0.13.0` was the first release line that can carry App Kit level 1 (PR #27517). Kiro Crew 0.12.0 has none of it: its `RouteRegistry.register_app_routes` skips any item that is not its own `AppRoute` ("skipping non-AppRoute item"), so every route of this app answers 404 there, the page loses its checklist and folder, repository and site critiques cannot start. From `1.0.4` the backend takes its gateway controls from the backend SDK at App Kit level 18, which no release before the 0.15.0 line has (0.13.x is at level 9, 0.14.x at 14): there every folder, repository and site critique would answer 503. The floor makes those releases refuse the install, or the update from `1.0.3`, which keeps working there, instead. |
 
-## Gateway functions with no App Kit seam: reached through `backend/_host.py`
+## Gateway controls: the public backend SDK, through `backend/_host.py`
 
 Nothing in `backend/` imports `kiro_crew`. The built-in also called gateway
-functions that have **no** public App Kit seam yet, and dropping any of them would
-weaken the app (the sandbox, the SSRF rule, the credential-path floor) or move
-where a user's files live (the data home). So `backend/_host.py` resolves exactly
-these names from the running gateway, each on its own (`HOST_FUNCTIONS`, pinned by
-`tests/test_no_host_imports.py`), with a stand-in for a gateway that lacks one.
+functions that have no `ctx` seam, and dropping any of them would weaken the app
+(the sandbox, the SSRF rule, the credential-path floor). Until `1.0.4` this copy
+reached them by their private module names; it now takes each from the gateway's
+public backend SDK, `kiro_crew.apps.backend_sdk`, which delegates to the same
+control by reference. `backend/_host.py` resolves each name on its own, only from
+a gateway whose `SDK_LEVEL` publishes it (`SDK_NAMES`, pinned by
+`tests/test_no_host_imports.py`), with a stand-in for a gateway that lacks it.
 Every security stand-in refuses (`tests/test_host_stand_ins.py`), and discover and
-render answer 503 `host_unsupported` before touching a file when the sandbox or the
-data home is missing.
+render answer 503 `host_unsupported` before touching a file when the sandboxed run
+or the data directory is missing. With every name present the app needs App Kit
+level 18, which is the `minAppSdkLevel` Kiro Crew pins it at.
 
-| Name | Built-in use | Without it | Seam Kiro Crew needs |
-|---|---|---|---|
-| `kiro_crew.sandbox.sandboxed_spawn_argv_async`, `sandboxed_spawn_argv`, `sandbox.create_subprocess_limited` | every `git` / `node` child (`backend/routes.py:696-705`; `sandbox_spawn.py:582`, `:812`; `sandbox_rlimit.py:616`) | no subprocess | an app-scoped sandboxed subprocess on the context (for example `ctx.subprocess.spawn(argv, env=…, mode="standard")`) |
-| `kiro_crew.link_unfurl.address_is_not_public` | the SSRF vet of every repo / URL target (`backend/routes.py:616`; `link_unfurl.py:269`) | no address is public: only a typed loopback preview passes | a public-address predicate on the context (it adds no reach) |
-| `kiro_crew.security.DENIED_ROOT_PARTS`, `is_sensitive_path`, `path_contains_sensitive` | the local-folder guard (`backend/routes.py:48-52`, `:543-551`; `security/paths.py:228`) | every local folder is protected | a sensitive-path predicate on the context |
-| `kiro_crew.config.paths.config_dir` | `<data home>/uploads` for clones, probes and renders (`backend/routes.py:444-455`, `:523`; `config/paths.py:813`) | no discover or render | the uploads directory (the one `/api/upload/file` writes and `/api/file-raw` serves) on the context; `ctx.data_dir` is the wrong place, because `/api/file-raw` and saved critiques read these paths |
-| `kiro_crew.platform_compat.trusted_git_bin`, `is_link_or_junction`, `rmtree_force`, `kill_and_reap`, `IS_POSIX`, `CREATE_NEW_PROCESS_GROUP` | process groups, tree kills, the git resolver, junction-safe walks (`backend/routes.py:44`) | no `git` (so no clone); the rest have equivalent stand-ins | none needed: the App Kit already names `platform_compat` as the module apps route platform decisions through (`docs/app-kit/manifest-reference.md:1384`); it is listed so the table is complete |
+| Name (App Kit level) | Built-in use (private name) | Without it |
+|---|---|---|
+| `run_sandboxed_async` with `max_output_bytes` (17), `OutputLimitExceeded` (17) | every `git` / `node` child: `sandbox.sandboxed_spawn_argv_async`, `create_subprocess_limited`, and the app's own capped drain, process group and tree kill (`platform_compat.kill_and_reap`, `IS_POSIX`, `CREATE_NEW_PROCESS_GROUP`), which the SDK's run now does | no subprocess |
+| `trusted_git_bin` (18) | `platform_compat.trusted_git_bin` | no `git`, so no clone |
+| `address_is_not_public` (14) | `link_unfurl.address_is_not_public`, the SSRF vet of every repo / URL target | no address is public: only a typed loopback preview passes |
+| `DENIED_ROOT_PARTS` (17), `is_sensitive_path` (7), `contains_sensitive_path` (7) | `security.DENIED_ROOT_PARTS`, `is_sensitive_path`, `path_contains_sensitive`, the local-folder guard | every local folder is protected |
+| `is_link_or_junction` (7), `rmtree_force` (7) | `platform_compat`'s, for junction-safe walks and clone removal | the app's own equivalents |
 
-This copy was installed, trusted and enabled on a gateway with App Kit level 1
-(PR #27517's tree) under a temporary name: the five routes registered through the
-structural records, `/method` served the checklist, `ctx.require_owner` admitted
-the owner, the SSRF and protected-path refusals answered as before, a local
-discover ran `discover-routes.mjs` through the real sandboxed spawn, and the page
-bundle and its sample images loaded from `/apps/<name>/ui/`.
+The data home (`config.paths.config_dir`, for `<data home>/uploads`) is gone too:
+the app writes only under `ctx.data_dir` (below).
 
 ## Remaining gaps
 
-1. **The five gateway functions above.** Each is a private module name that a
-   Kiro Crew refactor can move; the stand-ins keep that failure closed and
-   reported (`ctx.health`), but the app's repo, folder and URL modes stop working
-   until the name is back or a seam replaces it.
-2. **Hidden worker slots.** The page opens its critique and follow-up slots with
-   `mode: "design-critique"` (`ui/src/api.ts`), which Kiro Crew allows only
-   because its built-in copy registers that one mode at import
-   (`src/kiro_crew/apps/builtins/design_critique/seams.py`, read by
-   `chat_handlers._CREATABLE_MODES` through `apps/seams.worker_slot_modes`). It
-   keeps them out of the chat sidebar. That registration is a built-in's seam
-   module, which an installed app has no way to provide, so core needs a generic
-   app-worker slot mode (keyed on the slot's app, or declared in the manifest),
-   with a migration for slots already persisted with this mode, before it can
-   stop shipping the built-in's `seams.py`.
+1. **Closed: the gateway functions above.** Since `1.0.4` every one is a public
+   backend SDK name; on a gateway older than the level a name needs, the
+   stand-ins keep that failure closed and reported (`ctx.health`).
+2. **Closed: hidden worker slots.** The page opens its critique and follow-up
+   slots with `mode: "design-critique"` (`ui/src/api.ts`), which keeps them out of
+   the chat sidebar. The built-in's `seams.py` registered that mode; since `1.0.4`
+   this copy declares `permissions.hiddenSessions: true` and names itself
+   (`embed_app`) on the create and on every send, so the gateway accepts the mode
+   as this app's own. A Kiro Crew release that no longer ships the built-in keeps
+   the mode registered from its adoption pin (`deletedCopy.workerSlotModes`), so
+   a page still on an earlier copy keeps working too.
 3. **Execution trust.** A built-in's in-gateway Python is exempt from the
    third-party execution gate (`src/kiro_crew/apps/execution.py:393`
    `is_builtin_app`, `:719` `app_execution_denied`). This copy's hooks load only
@@ -129,15 +126,12 @@ bundle and its sample images loaded from `/apps/<name>/ui/`.
 10. **Author.** `app.json` keeps `"author": "kirocrew"`, the built-in's value; the
     catalog's publish step refuses a manifest-asserted reserved author, so
     attribution goes on the catalog row.
-11. **Core still names the app.** `src/kiro_crew/apps/builtins/__init__.py:9`,
-    `src/kiro_crew/dashboard/routes/system.py:235`,
-    `src/kiro_crew/apps/builtins/design_critique/seams.py` (the worker slot
-    mode, gap 2),
-    `src/kiro_crew/security/paths.py:225` (comment),
-    `website/src/apps/builtinRegistry.ts:64`,
-    `website/src/components/appstore/appManifest.ts:178` and the
-    `apps.designCritique.*` catalog keys. They stay while the built-in ships;
-    removing them is the release after adoption, once gaps 1 and 2 are closed.
+11. **Core still names the app** while the built-in ships:
+    `src/kiro_crew/apps/builtins/__init__.py`, the built-in copy itself,
+    `website/src/apps/builtinRegistry.ts`,
+    `website/src/components/appstore/appManifest.ts` and the
+    `apps.designCritique.*` catalog keys. With gaps 1 and 2 closed, the Kiro Crew
+    release that pins `1.0.4` removes them.
 
 ## UI
 
@@ -193,13 +187,14 @@ Changes that started in this repository rather than on the built-in.
 | Version | What a user sees | Here |
 |---|---|---|
 | `1.0.2` | A critique's failure lines (a reply in no readable format, a run that is no longer available, an upload that returned no files, a lost ask or scan, a run that did not finish) are translated; they were English literals the page showed as they were. The "didn't finish", "still working", more-than-20-screens, not-an-image, start-button, picker and "Unrecognised" lines, which every other catalog shipped in English, are translated too | `ui/src/DesignCritiquePage.tsx`, `ui/src/api.ts`, the catalogs, `ui/tests/DesignCritiqueErrorText.i18n.test.tsx` |
+| `1.0.4` | Nothing changes in use on Kiro Crew 0.15.0 or later, the new `minKiroCrewVersion`; an older one keeps `1.0.3`. The backend takes every gateway control from the public backend SDK instead of private module names (App Kit level 18), and runs each `git` / `node` child through the SDK's sandboxed run, which caps its output and kills its whole tree on a timeout or a cancel as before. Clones, probe captures and rendered screens are written to the app's own data directory (`ctx.data_dir`) instead of the data home's shared uploads folder; critiques saved earlier keep their images where they are. The manifest declares `permissions.hiddenSessions: true` and the page names itself (`embed_app`) when it opens or sends to a critique chat, so those chats stay off the session list without the built-in's seam | `backend/_host.py`, `backend/routes.py`, `app.json`, `ui/src/api.ts`, `tests/` |
 
 ## Tests
 
 | Built-in test | Here | Change |
 |---|---|---|
 | `tests/test_backend_routes.py`, `tests/test_backend_routes_probe_cache.py`, `tests/backend_routes_helpers.py` | same names | Handlers are called as `handler(request, ctx)` (`H` in the helpers). The mount test became `test_register_routes_returns_the_builtins_route_table`. The host functions are `tests/host_double.py`, installed for every test by `conftest.py`, which also blocks any installed `kiro_crew`. `kiro_crew.testing.links.make_dir_link` became a local helper. |
-| `tests/test_windows_portability.py` | same | Reads the constants off the host surface; also pins the stand-ins' values. |
+| `tests/test_windows_portability.py` | same | Since `1.0.4` the process group is the gateway's run's, so the test pins that `_run` starts no process itself. |
 | `tests/test_manifest.py` | same, plus `tests/test_manifest_host_parser.py` | The built-in router's single-segment rule (`test_ui_route_is_single_path_segment`, `test_route_guard_regex_rejects_nested_paths`) and the `/app-assets` URL check (`test_declared_asset_urls_present`) were about the built-in's own page route and asset URLs, which this copy does not have; `tests/test_manifest_contract.py` checks the `/apps/<name>` page and the repo-relative PNG art instead. The cases that asked Kiro Crew's own parser (`test_manifest_validates_with_no_errors`, `test_discovery_includes_design_critique`, `test_default_enabled_is_false_in_discovery`) moved to `tests/test_manifest_host_parser.py`, which runs `AppManifest.validate` and the parsed fields from a real Kiro Crew checkout named by `KIROCREW_SRC`; CI's `host-parser` job runs it against a pinned Kiro Crew commit, and a plain offline run skips it. |
 | `test/test_design_critique_owner_gate.py` | `tests/test_owner_gate.py` | The gate is `FakeCtx.require_owner`; the token middleware's scope rule is restated. Adds: bare operation names, the host's refusal returned unchanged, no seam refuses the owner, an app token never asks. |
 | `test/test_design_critique_ssrf_guard_fail_closed.py`, `test/test_design_critique_capture_site_resolver_rule.py` | `tests/test_ssrf_guard_fail_closed.py`, `tests/test_capture_site_resolver_rule.py` | Paths point at this repository's `skills/`. |

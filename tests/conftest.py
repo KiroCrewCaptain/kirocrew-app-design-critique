@@ -5,7 +5,7 @@ the backend never needs to be on ``sys.path`` there. A plain pytest run has no
 such loader, so the app root is put on the path for the test session only.
 
 ``kiro_crew`` is blocked before the backend is imported: ``backend/_host.py``
-then resolves every host function to its refusing stand-in, exactly as on a
+then resolves every backend SDK name to its refusing stand-in, exactly as on a
 gateway that lacks them, whether or not a Kiro Crew happens to be installed on
 the machine running the tests. The autouse ``host`` fixture installs
 ``tests/host_double.py`` over those stand-ins for each test; a test that wants
@@ -33,6 +33,11 @@ def bare_host(request: pytest.FixtureRequest) -> None:
 @pytest.fixture(autouse=True)
 def host(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path_factory) -> Path | None:
     if "bare_host" in request.fixturenames:
+        from backend import routes
+
+        # No context has handed a data directory over yet; ``register_routes``
+        # in the test rebinds it, and this undoes that at teardown.
+        monkeypatch.setattr(routes, "_DATA_DIR", None)
         return None
     from tests import host_double
 

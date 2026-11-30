@@ -3,11 +3,14 @@
 Two call sites decide whether this app works on Windows at all, and each fails
 *silently* rather than loudly when it is POSIX-only:
 
-* ``backend.routes._run`` spawned its capture child with a hardcoded
+* ``backend.routes._run`` once spawned its capture child with a hardcoded
   ``start_new_session=True``. Windows ignores that flag outright, so the node →
-  Chromium tree was never put in its own process group and ``kill_and_reap``'s
-  ``taskkill /T`` had nothing to reap — a timed-out or cancelled scan leaked a
-  headless Chromium per request.
+  Chromium tree was never put in its own process group and the ``taskkill /T``
+  had nothing to reap — a timed-out or cancelled scan leaked a headless Chromium
+  per request. The child is now started by the gateway's own sandboxed run
+  (``backend_sdk.run_sandboxed_async``), which picks the process group per
+  platform and kills the whole tree on a timeout or a cancel; ``_run`` must not
+  start a process itself.
 * ``skills/design-critique/scripts/render.mjs`` looked for a browser in three
   POSIX paths only, so the Playwright fallback could never fire on Windows even
   with Chrome or Edge installed.
@@ -15,18 +18,12 @@ Two call sites decide whether this app works on Windows at all, and each fails
 
 from __future__ import annotations
 
-import asyncio
 import inspect
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-from backend import _host, routes
-
-from .host_double import IS_WINDOWS
-
-platform_compat = routes.platform_compat
+from backend import routes
 
 # tests/test_windows_portability.py -> parents[1] is the app root.
 APP_ROOT = Path(__file__).resolve().parents[1]
@@ -34,80 +31,16 @@ RENDER_MJS = APP_ROOT / "skills" / "design-critique" / "scripts" / "render.mjs"
 
 
 # ---------------------------------------------------------------------------
-# routes._run: process-group flags must be chosen per platform
+# routes._run: the gateway's run owns the child's process group
 # ---------------------------------------------------------------------------
 
 
-def _fed_reader(payload: bytes) -> asyncio.StreamReader:
-    reader = asyncio.StreamReader()
-    reader.feed_data(payload)
-    reader.feed_eof()
-    return reader
-
-
-class _FakeProc:
-    returncode = 0
-
-    def __init__(self) -> None:
-        self.stdout = _fed_reader(b"out")
-        self.stderr = _fed_reader(b"err")
-
-    async def wait(self) -> int:
-        return 0
-
-
-@pytest.mark.asyncio
-async def test_run_spawns_with_platform_correct_process_group_flags(monkeypatch) -> None:
-    """The spawn must ask for its own process group in the form the host honours."""
-    captured: dict[str, Any] = {}
-
-    async def fake_spawn_argv_async(cmd, *, mode, env, _prepare):
-        return list(cmd), {"PATH": ""}, None  # cleanup=None: nothing to unlink
-
-    async def fake_create_subprocess_limited(*argv, **kwargs):
-        captured["argv"] = argv
-        captured["kwargs"] = kwargs
-        return _FakeProc()
-
-    monkeypatch.setattr(routes.sandbox, "sandboxed_spawn_argv_async", fake_spawn_argv_async)
-    monkeypatch.setattr(routes.sandbox, "create_subprocess_limited", fake_create_subprocess_limited)
-
-    rc, out, err = await routes._run(["node", "--version"], 5)
-
-    assert (rc, out, err) == (0, "out", "err")
-    kwargs = captured["kwargs"]
-    # POSIX gets setsid; Windows gets CREATE_NEW_PROCESS_GROUP instead, because it
-    # ignores start_new_session and rejects nothing here silently.
-    assert kwargs["start_new_session"] is platform_compat.IS_POSIX
-    assert kwargs["creationflags"] == platform_compat.CREATE_NEW_PROCESS_GROUP
-
-
-def test_run_does_not_hardcode_start_new_session() -> None:
-    """Guards the regression directly: the literal is what broke Windows."""
+def test_run_starts_no_process_of_its_own() -> None:
+    """Guards the regression directly: a spawn here would choose its own flags."""
     src = inspect.getsource(routes._run)
-    assert "start_new_session=True" not in src
-    assert "start_new_session=platform_compat.IS_POSIX" in src
-    assert "creationflags=platform_compat.CREATE_NEW_PROCESS_GROUP" in src
-
-
-def test_process_group_constants_are_safe_on_both_platforms() -> None:
-    """Why passing both flags unconditionally is correct.
-
-    ``creationflags`` must stay 0 off Windows — a non-zero value is rejected
-    outright there — and must be non-zero on Windows or the flag is a no-op. The
-    stand-ins ``_host`` uses on a gateway without ``platform_compat`` hold to the
-    same rule as the host's own constants.
-    """
-    for source in (platform_compat, _host.SURFACES["platform_compat"]):
-        assert source.IS_POSIX == (not IS_WINDOWS)
-    stand_in = _host._STAND_INS["platform_compat"]
-    assert stand_in["IS_POSIX"] == (not IS_WINDOWS)
-    if IS_WINDOWS:
-        assert stand_in["CREATE_NEW_PROCESS_GROUP"] != 0
-        assert platform_compat.CREATE_NEW_PROCESS_GROUP != 0
-    else:
-        assert stand_in["CREATE_NEW_PROCESS_GROUP"] == 0
-        assert platform_compat.CREATE_NEW_PROCESS_GROUP == 0
+    assert "sdk.run_sandboxed_async(" in src
+    for spawn in ("create_subprocess", "start_new_session", "creationflags", "Popen"):
+        assert spawn not in src, f"_run spawns a child itself ({spawn})"
 
 
 # ---------------------------------------------------------------------------

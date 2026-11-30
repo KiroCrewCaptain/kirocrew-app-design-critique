@@ -5215,6 +5215,13 @@ async function uploadComposerFiles(files, post) {
 }
 // src/api.ts
 var DC = "/api/apps/design-critique";
+/** The manifest name. It is also the mode of this app's throwaway worker slots,
+*  and the `embed_app` each create names, so the gateway knows which app asks:
+*  a request carries the person's own session, and the scoped client's `raw`
+*  adds no app name. With `permissions.hiddenSessions` declared, that is what
+*  lets the create keep the app's own mode, which holds its slots off the chat
+*  sidebar and the session list. */
+var APP_ID = "design-critique";
 /** Every request below goes through the host's scoped client (`useAppApi().raw`,
 *  bound at the page root by `bindAppApi`), so a path outside the manifest's
 *  `permissions.api` is refused in the browser before it is sent. `raw` resolves
@@ -5247,7 +5254,8 @@ var critiqueSendWire = async (payload, signal) => {
 				slot: payload.slot,
 				agent: AGENT,
 				memory_mode: "temporary",
-				mode: "design-critique"
+				mode: APP_ID,
+				embed_app: APP_ID
 			}),
 			signal
 		});
@@ -5302,7 +5310,8 @@ var designCritiqueApi = {
 		name: "dc-" + Date.now(),
 		agent: AGENT,
 		memory_mode: "temporary",
-		mode: "design-critique"
+		mode: APP_ID,
+		embed_app: APP_ID
 	}),
 	getSlot: (slotKey) => jsonFetch("/api/chat/slots/" + encodeURIComponent(slotKey)),
 	send: async (slotKey, message) => {
