@@ -42,7 +42,11 @@ describe('designCritiqueApi slot calls', () => {
     expect(init.method).toBe('POST')
     const body = JSON.parse(init.body)
     expect(body.name).toMatch(/^dc-\d+$/)
-    expect(body).toMatchObject({ memory_mode: 'temporary', mode: 'design-critique' })
+    // The person's session carries no app name, so the create names this app:
+    // with hiddenSessions declared, that is what keeps the app's own mode.
+    expect(body).toMatchObject({
+      memory_mode: 'temporary', mode: 'design-critique', embed_app: 'design-critique',
+    })
   })
 
   it('encodes the slot key in the path when reading a slot', async () => {

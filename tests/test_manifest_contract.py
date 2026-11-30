@@ -6,7 +6,9 @@ over unchanged:
 
 - the same name, permissions, skills and ``defaultEnabled`` as the built-in
   (and, like it, no agents) (``tests/fixtures/builtin-app.json`` is its manifest
-  at the commit this was ported from), and a version never below its. A widened
+  at the commit this was ported from), plus ``permissions.hiddenSessions``, the
+  declaration of the hidden worker chats the built-in's seams module gave it, and
+  a version never below its. A widened
   grant would be held back or force the app off, and adoption refuses that.
   Adoption matches the version against Kiro Crew's pin of one commit here, so a
   later commit carries a later patch version, which is what shows an adopted
@@ -188,9 +190,16 @@ class TestTheManifest(unittest.TestCase):
 
     def test_what_adoption_compares_is_the_builtins(self) -> None:
         manifest, builtin = _manifest(), _builtin()
-        for key in ("name", "permissions", "skills", "defaultEnabled"):
+        for key in ("name", "skills", "defaultEnabled"):
             with self.subTest(field=key):
                 self.assertEqual(manifest[key], builtin[key])
+        permissions = dict(manifest["permissions"])
+        # The one declaration the built-in did not need: its seams module registered
+        # the worker slot mode its page creates throwaway chats under, which keeps
+        # them off the session list. An installed app declares that instead, and it
+        # grants nothing (no path, event or tool; adoption does not count it).
+        self.assertIs(permissions.pop("hiddenSessions"), True)
+        self.assertEqual(permissions, builtin["permissions"])
 
         def parsed(version: str) -> tuple[int, ...]:
             self.assertRegex(version, r"^\d+\.\d+\.\d+$")

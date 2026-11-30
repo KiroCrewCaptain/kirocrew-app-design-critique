@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -46,32 +47,6 @@ def test_only_http_urls_are_renderable() -> None:
     assert not routes._is_http_url("ftp://host/x")
 
 
-@pytest.mark.asyncio
-async def test_read_capped_truncates_and_flags_overflow() -> None:
-    async def go() -> tuple[bytes, bool]:
-        reader = asyncio.StreamReader()
-        reader.feed_data(b"x" * 100)
-        reader.feed_eof()
-        return await routes._read_capped(reader, 10)
-
-    data, over = await go()
-    assert over is True
-    assert len(data) == 10
-
-
-@pytest.mark.asyncio
-async def test_read_capped_small_output_not_flagged() -> None:
-    async def go() -> tuple[bytes, bool]:
-        reader = asyncio.StreamReader()
-        reader.feed_data(b"hello")
-        reader.feed_eof()
-        return await routes._read_capped(reader, 1024)
-
-    data, over = await go()
-    assert over is False
-    assert data == b"hello"
-
-
 def test_resolve_vetted_returns_ips_and_blocks_internal() -> None:
     run = asyncio.run
     # Loopback is allowed for url-preview and the vetted IP is returned for pinning.
@@ -103,7 +78,7 @@ def test_resolve_vetted_loopback_only_for_typed_loopback(monkeypatch) -> None:  
 
 
 def test_sweep_removes_probe_and_clones_keeps_render(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     aged = time.time() - routes._CLONE_TTL_SEC - 60
     for name in ("dc-probe-old", "dc-clones/repo-old", "dc-render-old"):
         d = tmp_path / name
@@ -291,7 +266,7 @@ async def test_discover_missing_field_is_400_synchronously() -> None:
 async def test_render_starts_a_job_then_poll_returns_the_screens(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     # The POST returns {job} synchronously (no capture inline); the detached job
     # runs the vetted command and the GET poll returns its result.
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
 
     async def fake_resolve(u, allow_loopback=True):  # type: ignore[no-untyped-def]
@@ -343,82 +318,71 @@ async def test_render_starts_a_job_even_when_bad_input_would_fail_later(
     assert isinstance(resp.body, bytes) and b"bad_ref" in resp.body
 
 
-# ── _run: the sandboxed subprocess wrapper ──
+# ── _run: the gateway's sandboxed run ──
 
 
-class _FakeProc:
-    """Stands in for the child returned by create_subprocess_limited."""
+def _patch_run_sandboxed(monkeypatch, outcome) -> list[dict[str, Any]]:  # type: ignore[no-untyped-def]
+    """Replace the backend SDK's ``run_sandboxed_async``; record every call it gets.
 
-    def __init__(self, out: bytes = b"", err: bytes = b"", rc: int = 0, hang: bool = False) -> None:
-        self.returncode = rc
-        self.stdout = asyncio.StreamReader()
-        self.stderr = asyncio.StreamReader()
-        if not hang:
-            self.stdout.feed_data(out)
-            self.stdout.feed_eof()
-            self.stderr.feed_data(err)
-            self.stderr.feed_eof()
-        # hang=True leaves both pipes without EOF so reads block until wait_for times out.
-        self.waited = False
+    *outcome* is the ``CompletedProcess`` to return, or the exception to raise.
+    """
+    calls: list[dict[str, Any]] = []
 
-    async def wait(self) -> int:
-        self.waited = True
-        return self.returncode
+    async def fake_run(argv, **kwargs):  # type: ignore[no-untyped-def]
+        calls.append({"argv": list(argv), **kwargs})
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
 
-
-def _patch_run_sandbox(monkeypatch, proc: _FakeProc, cleanup: str | None = None) -> dict:  # type: ignore[no-untyped-def]
-    calls = {"killed": 0}
-
-    async def fake_spawn(cmd, mode="standard", env=None, _prepare=None):  # type: ignore[no-untyped-def]
-        return list(cmd), dict(env or {}), cleanup
-
-    async def fake_limited(*args, **kwargs):  # type: ignore[no-untyped-def]
-        return proc
-
-    async def fake_kill(_proc):  # type: ignore[no-untyped-def]
-        calls["killed"] += 1
-
-    monkeypatch.setattr(routes.sandbox, "sandboxed_spawn_argv_async", fake_spawn)
-    monkeypatch.setattr(routes.sandbox, "create_subprocess_limited", fake_limited)
-    monkeypatch.setattr(routes.platform_compat, "kill_and_reap", fake_kill)
+    monkeypatch.setattr(routes.sdk, "run_sandboxed_async", fake_run)
     return calls
 
 
 @pytest.mark.asyncio
 async def test_run_returns_rc_stdout_stderr(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    proc = _FakeProc(out=b"hello-out", err=b"warn-err", rc=0)
-    calls = _patch_run_sandbox(monkeypatch, proc)
-    rc, out, err = await routes._run(["/usr/bin/node", "x"], timeout=5)
-    assert rc == 0
-    assert out == "hello-out"
-    assert err == "warn-err"
-    assert proc.waited is True
-    assert calls["killed"] == 0
+    done = subprocess.CompletedProcess(["/usr/bin/node", "x"], 0, b"hello-out", b"warn-err")
+    calls = _patch_run_sandboxed(monkeypatch, done)
+    rc, out, err = await routes._run(["/usr/bin/node", "x"], timeout=5, env={"A": "1"})
+    assert (rc, out, err) == (0, "hello-out", "warn-err")
+    # One call, in the standard tier, with the caller's env and timeout and the
+    # per-pipe cap, so the gateway kills a flooding child instead of buffering it.
+    assert calls == [
+        {
+            "argv": ["/usr/bin/node", "x"],
+            "mode": "standard",
+            "env": {"A": "1"},
+            "timeout": 5,
+            "max_output_bytes": routes._MAX_OUTPUT_BYTES,
+        }
+    ]
 
 
 @pytest.mark.asyncio
-async def test_run_kills_child_on_output_overflow(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_MAX_OUTPUT_BYTES", 4)
-    proc = _FakeProc(out=b"x" * 50, err=b"", rc=0)
-    calls = _patch_run_sandbox(monkeypatch, proc)
-    rc, out, err = await routes._run(["/usr/bin/node", "x"], timeout=5)
-    # Overflow path kills the tree and does not wait().
-    assert calls["killed"] == 1
-    assert proc.waited is False
-    assert len(out) == 4
+async def test_run_reports_a_child_stopped_at_the_output_cap_as_failed(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    over = routes.sdk.OutputLimitExceeded(["/usr/bin/git"], 4, b"xxxx", b"ee")
+    _patch_run_sandboxed(monkeypatch, over)
+    rc, out, err = await routes._run(["/usr/bin/git"], timeout=5)
+    # What the child wrote before the cap is kept, and a nonzero status means a
+    # clone stopped there is treated as failed and removed.
+    assert rc != 0
+    assert (out, err) == ("xxxx", "ee")
 
 
 @pytest.mark.asyncio
-async def test_run_kills_and_reraises_on_timeout_and_unlinks_cleanup(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    launcher = tmp_path / "launcher.tmp"
-    launcher.write_text("x", encoding="utf-8")
-    proc = _FakeProc(hang=True)
-    calls = _patch_run_sandbox(monkeypatch, proc, cleanup=str(launcher))
-    with pytest.raises(asyncio.TimeoutError):
-        await routes._run(["/usr/bin/node", "x"], timeout=0)
-    assert calls["killed"] == 1
-    # The finally block unlinks the materialized launcher even on the timeout path.
-    assert not launcher.exists()
+async def test_run_raises_the_timeout_without_the_command_line(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    _patch_run_sandboxed(monkeypatch, subprocess.TimeoutExpired(["/usr/bin/node", "/secret/x"], 0))
+    with pytest.raises(asyncio.TimeoutError) as raised:
+        await routes._run(["/usr/bin/node", "/secret/x"], timeout=0)
+    # A job reports str(exc) to the page; the overrun must not carry the argv.
+    assert "/secret/x" not in str(raised.value)
+
+
+@pytest.mark.asyncio
+async def test_run_lets_a_cancel_reach_the_gateway(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    # The gateway's run kills the child tree on a cancel; _run must not swallow it.
+    _patch_run_sandboxed(monkeypatch, asyncio.CancelledError())
+    with pytest.raises(asyncio.CancelledError):
+        await routes._run(["/usr/bin/node", "x"], timeout=5)
 
 
 # ── GET /method ──
@@ -457,7 +421,7 @@ async def test_discover_from_dir_no_node(monkeypatch) -> None:  # type: ignore[n
 @pytest.mark.asyncio
 async def test_discover_from_dir_builds_screens_and_flows(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
 
     async def fake_run(cmd, timeout, env=None):  # type: ignore[no-untyped-def]
         if any("discover-routes" in c for c in cmd):
@@ -510,7 +474,7 @@ async def test_discover_from_dir_builds_screens_and_flows(monkeypatch, tmp_path)
 @pytest.mark.asyncio
 async def test_discover_from_dir_bad_discover_json_no_routes(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
 
     async def fake_run(cmd, timeout, env=None):  # type: ignore[no-untyped-def]
         return (0, "not json", "boom")
@@ -526,7 +490,7 @@ async def test_discover_from_dir_bad_discover_json_no_routes(monkeypatch, tmp_pa
 
 @pytest.mark.asyncio
 async def test_discover_repo_job_clone_ok_delegates(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
 
     async def fake_run(cmd, timeout, env=None):  # type: ignore[no-untyped-def]
         # The last argv entry is the clone target dir; create it so exists() passes.
@@ -546,7 +510,7 @@ async def test_discover_repo_job_clone_ok_delegates(monkeypatch, tmp_path) -> No
 
 @pytest.mark.asyncio
 async def test_discover_repo_job_clone_failure_blocked(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
 
     async def fake_run(cmd, timeout, env=None):  # type: ignore[no-untyped-def]
         return (128, "", "fatal: repository not found")
@@ -561,7 +525,7 @@ async def test_discover_repo_job_clone_failure_blocked(monkeypatch, tmp_path) ->
 
 @pytest.mark.asyncio
 async def test_discover_repo_job_resolves_clones_dir_off_the_loop(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    # _clones_dir() reaches config_dir() and mkdirs; it must not run on the loop thread.
+    # _clones_dir() reaches the data dir and mkdirs; it must not run on the loop thread.
     loop_thread = threading.get_ident()
     seen: list[int] = []
 
@@ -583,7 +547,7 @@ async def test_discover_repo_job_resolves_clones_dir_off_the_loop(monkeypatch, t
 
 @pytest.mark.asyncio
 async def test_discover_invalid_json_body(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     resp = await H._handle_discover(_Req("not a dict"))  # type: ignore[arg-type]
     assert resp.status == 400
     assert isinstance(resp.body, bytes) and b"body_not_object" in resp.body
@@ -591,7 +555,7 @@ async def test_discover_invalid_json_body(monkeypatch, tmp_path) -> None:  # typ
 
 @pytest.mark.asyncio
 async def test_discover_value_too_long(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     resp = await H._handle_discover(
         _Req({"kind": "repo", "value": "http://x/" + "a" * 5000})  # type: ignore[arg-type]
     )
@@ -601,7 +565,7 @@ async def test_discover_value_too_long(monkeypatch, tmp_path) -> None:  # type: 
 
 @pytest.mark.asyncio
 async def test_discover_figma_is_routed_to_screenshots(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     resp = await H._handle_discover(_Req({"kind": "figma", "value": "file123"}))  # type: ignore[arg-type]
     assert resp.status == 200
     assert isinstance(resp.body, bytes) and b"figma-export-needed" in resp.body
@@ -609,7 +573,7 @@ async def test_discover_figma_is_routed_to_screenshots(monkeypatch, tmp_path) ->
 
 @pytest.mark.asyncio
 async def test_discover_repo_starts_job(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
 
     async def fake_resolve(u, allow_loopback=True):  # type: ignore[no-untyped-def]
         return ["93.184.216.34"]
@@ -627,7 +591,7 @@ async def test_discover_repo_starts_job(monkeypatch, tmp_path) -> None:  # type:
 
 @pytest.mark.asyncio
 async def test_discover_repo_internal_host_blocked(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
 
     async def fake_resolve(u, allow_loopback=True):  # type: ignore[no-untyped-def]
         return None
@@ -642,7 +606,7 @@ async def test_discover_repo_internal_host_blocked(monkeypatch, tmp_path) -> Non
 
 @pytest.mark.asyncio
 async def test_discover_repo_git_unavailable(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
 
     async def fake_resolve(u, allow_loopback=True):  # type: ignore[no-untyped-def]
         return ["93.184.216.34"]
@@ -659,7 +623,7 @@ async def test_discover_repo_git_unavailable(monkeypatch, tmp_path) -> None:  # 
 @pytest.mark.asyncio
 async def test_discover_repo_resolves_git_off_the_loop(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     # _tool("git") stats the trusted dirs; only the thread moves, the resolution is the same.
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     loop_thread = threading.get_ident()
     seen: list[tuple[str, int]] = []
 
@@ -683,7 +647,7 @@ async def test_discover_repo_resolves_git_off_the_loop(monkeypatch, tmp_path) ->
 
 @pytest.mark.asyncio
 async def test_discover_local_protected_path(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     resp = await H._handle_discover(
         _Req({"kind": "local", "value": str(Path.home() / ".ssh")})  # type: ignore[arg-type]
     )
@@ -693,7 +657,7 @@ async def test_discover_local_protected_path(monkeypatch, tmp_path) -> None:  # 
 
 @pytest.mark.asyncio
 async def test_discover_local_not_found(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     resp = await H._handle_discover(
         _Req({"kind": "local", "value": str(tmp_path / "nope")})  # type: ignore[arg-type]
     )
@@ -703,7 +667,7 @@ async def test_discover_local_not_found(monkeypatch, tmp_path) -> None:  # type:
 
 @pytest.mark.asyncio
 async def test_discover_local_exists_starts_job(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     monkeypatch.setattr(routes, "_start_job", lambda work: "job-local")
     proj = tmp_path / "proj"
     proj.mkdir()
@@ -715,7 +679,7 @@ async def test_discover_local_exists_starts_job(monkeypatch, tmp_path) -> None: 
 
 @pytest.mark.asyncio
 async def test_discover_url_allowed_returns_one_screen(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
 
     async def fake_allowed(u, allow_loopback=True):  # type: ignore[no-untyped-def]
         return True
@@ -733,7 +697,7 @@ async def test_discover_url_allowed_returns_one_screen(monkeypatch, tmp_path) ->
 
 @pytest.mark.asyncio
 async def test_discover_url_internal_blocked(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
 
     async def fake_allowed(u, allow_loopback=True):  # type: ignore[no-untyped-def]
         return False
@@ -748,7 +712,7 @@ async def test_discover_url_internal_blocked(monkeypatch, tmp_path) -> None:  # 
 
 @pytest.mark.asyncio
 async def test_discover_unknown_kind(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     resp = await H._handle_discover(_Req({"kind": "zip", "value": "x"}))  # type: ignore[arg-type]
     assert resp.status == 400
     assert isinstance(resp.body, bytes) and b"bad_kind" in resp.body
@@ -841,7 +805,7 @@ async def test_render_node_missing(monkeypatch) -> None:  # type: ignore[no-unty
 @pytest.mark.asyncio
 async def test_render_local_starts_job(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     monkeypatch.setattr(routes, "_start_job", lambda work: "job-r-local")
     proj = tmp_path / "proj"
     proj.mkdir()
@@ -863,7 +827,7 @@ async def test_render_local_starts_job(monkeypatch, tmp_path) -> None:  # type: 
 @pytest.mark.asyncio
 async def test_render_local_protected_path(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     resp = await H._handle_render(
         _Req(
             {
@@ -880,7 +844,7 @@ async def test_render_local_protected_path(monkeypatch, tmp_path) -> None:  # ty
 @pytest.mark.asyncio
 async def test_render_local_handle_expired(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     resp = await H._handle_render(
         _Req(
             {
@@ -897,7 +861,7 @@ async def test_render_local_handle_expired(monkeypatch, tmp_path) -> None:  # ty
 @pytest.mark.asyncio
 async def test_render_repo_handle_ok_starts_job(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     monkeypatch.setattr(routes, "_start_job", lambda work: "job-r-repo")
     (tmp_path / "dc-clones" / "clone42").mkdir(parents=True)
     resp = await H._handle_render(
@@ -917,7 +881,7 @@ async def test_render_repo_handle_ok_starts_job(monkeypatch, tmp_path) -> None: 
 @pytest.mark.asyncio
 async def test_render_url_full_url_pick_and_resolve(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
     monkeypatch.setattr(routes, "_start_job", lambda work: "job-r-url")
 
     async def fake_resolve(u, allow_loopback=True):  # type: ignore[no-untyped-def]
@@ -941,7 +905,7 @@ async def test_render_url_full_url_pick_and_resolve(monkeypatch, tmp_path) -> No
 @pytest.mark.asyncio
 async def test_render_url_internal_blocked(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(routes, "_node", lambda: "/usr/bin/node")
-    monkeypatch.setattr(routes, "_uploads_dir", lambda: tmp_path)
+    monkeypatch.setattr(routes, "_data_root", lambda: tmp_path)
 
     async def fake_resolve(u, allow_loopback=True):  # type: ignore[no-untyped-def]
         return None
