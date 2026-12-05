@@ -7372,7 +7372,7 @@ function DesignCritiquePage() {
 		};
 		setScope(norm);
 		const first = norm.flows[0];
-		const preset = first && first.screenIds && first.screenIds.length ? first.screenIds.filter((id) => list.some((s) => s.id === id)) : list.filter((s) => s.canSee !== false).map((s) => s.id);
+		const preset = first && first.screenIds && first.screenIds.length ? first.screenIds.filter((id) => list.some((s) => s.id === id)) : list.filter((s) => s.canSee !== false).slice(0, 20).map((s) => s.id);
 		setPicked(preset);
 		setSlot(jobKey);
 		setRefHandle(info.handle || "");

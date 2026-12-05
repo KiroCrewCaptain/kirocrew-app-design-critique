@@ -18,7 +18,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 
 import { designCritiqueApi } from '../src/api'
-import { HKEY, JOBKEY, LIVEKEY, SLOTSKEY } from '../src/constants'
+import { HKEY, JOBKEY, LIVEKEY, MAX_SCREENS, SLOTSKEY } from '../src/constants'
 import type { Ask, HistoryEntry, Report, Scope, SlotData } from '../src/types'
 
 // The single seam between the page and the gateway. `fileUrl` is left real: it is
@@ -781,6 +781,18 @@ describe('Design Critique — critiquing a reference', () => {
     expect(screen.getByText(/the two blue buttons fight each other/)).toBeInTheDocument()
     expect(mockApi.openSlot).toHaveBeenCalledTimes(1)
     expect(mockApi.send).toHaveBeenLastCalledWith('slot-1', expect.stringContaining('first-time buyers'))
+  })
+
+  it('presets no more than the screen limit when there is no flow', async () => {
+    const screens = Array.from({ length: MAX_SCREENS + 5 }, (_, i) => ({
+      id: `s${i}`, label: `Page ${i}`, ref: `/page-${i}`, canSee: true,
+    }))
+    mockApi.discover.mockResolvedValue({ framework: 'Next.js', screens, flows: [], handle: 'clone-1' })
+    start('https://github.com/acme/widgets')
+    await tick()
+
+    expect(screen.getAllByRole('checkbox')).toHaveLength(screens.length)
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(MAX_SCREENS)
   })
 
   it('narrows the pick to one screen and says what it will do', async () => {
