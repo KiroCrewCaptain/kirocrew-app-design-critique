@@ -5577,6 +5577,23 @@ function jsonFromMessages(messages, accept) {
 	}
 	return rows.length > 1 ? extractJson(rows.join(""), accept) : null;
 }
+/**
+* The error row a turn ended on, or '' while the turn may still produce an answer.
+*
+* A turn the runner could not finish (a model or provider failure, a turn timeout)
+* appends an `error` row (cls `msg msg-err`) and stops: `running` goes false with no
+* assistant row after it. A row that only announces a retry already queued is not a
+* failure. Only the tail counts, so an interruption notice between a partial reply and
+* its continuation (which `jsonFromMessages` rejoins) never ends a run.
+*/
+function failedTurn(messages) {
+	if (!Array.isArray(messages)) return "";
+	const m = messages[messages.length - 1];
+	const role = m && (m.role || m.type);
+	if (role !== "error" && role !== "msg msg-err") return "";
+	if (m.kind === "transient_retry" || m.meta?.kind === "transient_retry") return "";
+	return (m.content || "").trim() || t("designCritiquePage.something_went_wrong");
+}
 function lastAssistant(messages) {
 	if (!Array.isArray(messages)) return "";
 	for (let i = messages.length - 1; i >= 0; i--) {
@@ -7096,10 +7113,12 @@ function DesignCritiquePage() {
 			if (!aliveRef.current || isCancelled(slotKey)) throw CANCELLED();
 			const c = lastAssistant(d && d.messages);
 			if (c && c.trim() && activeSlotRef.current === slotKey) setWriting(true);
-			if (d && !d.running && c) {
-				const p = jsonFromMessages(d.messages, looksLikeReport);
+			if (d && !d.running) {
+				const p = c ? jsonFromMessages(d.messages, looksLikeReport) : null;
 				if (p) return p;
-				throw new Error(t("designCritiquePage.the_critic_replied_but_not_in_a_readable_format"));
+				const failed = failedTurn(d.messages);
+				if (failed) throw new Error(failed);
+				if (c) throw new Error(t("designCritiquePage.the_critic_replied_but_not_in_a_readable_format"));
 			}
 		}
 		throw TIMEOUT();
@@ -7124,8 +7143,13 @@ function DesignCritiquePage() {
 				continue;
 			}
 			misses = 0;
-			const c = lastAssistant(((d && Array.isArray(d.messages) ? d.messages : []) ?? []).slice(seen));
-			if (d && !d.running && c && c.trim()) return c.trim();
+			const rows = d && Array.isArray(d.messages) ? d.messages : [];
+			const c = lastAssistant((rows ?? []).slice(seen));
+			if (d && !d.running) {
+				const failed = failedTurn(rows.slice(seen));
+				if (failed) throw new Error(failed);
+				if (c && c.trim()) return c.trim();
+			}
 		}
 		throw TIMEOUT();
 	};
