@@ -207,6 +207,24 @@ export function jsonFromMessages<T = Record<string, unknown>>(
   return rows.length > 1 ? extractJson<T>(rows.join(''), accept) : null
 }
 
+/**
+ * The error row a turn ended on, or '' while the turn may still produce an answer.
+ *
+ * A turn the runner could not finish (a model or provider failure, a turn timeout)
+ * appends an `error` row (cls `msg msg-err`) and stops: `running` goes false with no
+ * assistant row after it. A row that only announces a retry already queued is not a
+ * failure. Only the tail counts, so an interruption notice between a partial reply and
+ * its continuation (which `jsonFromMessages` rejoins) never ends a run.
+ */
+export function failedTurn(messages: SlotData['messages']): string {
+  if (!Array.isArray(messages)) return ''
+  const m = messages[messages.length - 1]
+  const role = m && (m.role || m.type)
+  if (role !== 'error' && role !== 'msg msg-err') return ''
+  if (m.kind === 'transient_retry' || m.meta?.kind === 'transient_retry') return ''
+  return (m.content || '').trim() || i18nT('designCritiquePage.something_went_wrong')
+}
+
 export function lastAssistant(messages: SlotData['messages']): string {
   if (!Array.isArray(messages)) return ''
   for (let i = messages.length - 1; i >= 0; i--) {

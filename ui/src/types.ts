@@ -181,5 +181,5 @@ export interface Toast {
 // The shape returned by GET /api/chat/slots/{key}.
 export interface SlotData {
   running?: boolean
-  messages?: Array<{ role?: string; type?: string; content?: string }>
+  messages?: Array<{ role?: string; type?: string; content?: string; kind?: string; meta?: { kind?: string } }>
 }

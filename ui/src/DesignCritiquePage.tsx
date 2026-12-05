@@ -12,7 +12,7 @@ import { Spinner } from './Motion'
 import { S } from './styles'
 import { designCritiqueApi, fileUrl } from './api'
 import {
-  detectKind, jsonFromMessages, looksLikeReport, lastAssistant, shortLabel, relTime, readableOn, normalizeReport, normalizeScope, resolveScreens,
+  detectKind, jsonFromMessages, looksLikeReport, lastAssistant, failedTurn, shortLabel, relTime, readableOn, normalizeReport, normalizeScope, resolveScreens,
   loadHistory, saveHistory, beginPendingCritique, dropPendingCritique, loadJobs, saveJob, clearJob, loadSlots, saveSlots, trackSlot, untrackSlot,
   loadLive, markLive, unmarkLive,
 } from './utils'
@@ -240,7 +240,15 @@ export default function DesignCritiquePage() {
       if (!aliveRef.current || isCancelled(slotKey)) throw CANCELLED()
       const c = lastAssistant(d && d.messages)
       if (c && c.trim() && activeSlotRef.current === slotKey) setWriting(true)
-      if (d && !d.running && c) { const p = jsonFromMessages<T>(d.messages, looksLikeReport); if (p) return p; throw new Error(i18nT('designCritiquePage.the_critic_replied_but_not_in_a_readable_format')) }
+      if (d && !d.running) {
+        // A turn that fails mid-reply keeps its partial as an assistant row, so the
+        // error row after it is what to show when that partial holds no report.
+        const p = c ? jsonFromMessages<T>(d.messages, looksLikeReport) : null
+        if (p) return p
+        const failed = failedTurn(d.messages)
+        if (failed) throw new Error(failed)
+        if (c) throw new Error(i18nT('designCritiquePage.the_critic_replied_but_not_in_a_readable_format'))
+      }
     }
     throw TIMEOUT()
   }
@@ -271,7 +279,11 @@ export default function DesignCritiquePage() {
       misses = 0
       const rows: SlotData['messages'] = (d && Array.isArray(d.messages)) ? d.messages : []
       const c = lastAssistant((rows ?? []).slice(seen))
-      if (d && !d.running && c && c.trim()) return c.trim()
+      if (d && !d.running) {
+        const failed = failedTurn(rows.slice(seen))
+        if (failed) throw new Error(failed)
+        if (c && c.trim()) return c.trim()
+      }
     }
     throw TIMEOUT()
   }
