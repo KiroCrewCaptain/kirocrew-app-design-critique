@@ -90,6 +90,8 @@ _MAX_PICKS = 100
 # that a cold first run still completes rather than being killed mid-download.
 _DISCOVER_TIMEOUT = 180
 _CAPTURE_TIMEOUT = 900
+# How many routes the discover probe renders (one capture under _CAPTURE_TIMEOUT).
+_PROBE_ROUTES = 20
 _CLONE_TIMEOUT = 180
 # Clone dirs are reused between discover and render, then swept when stale.
 _CLONE_TTL_SEC = 60 * 60
@@ -891,12 +893,14 @@ async def _discover_from_dir(directory: Path, handle: str) -> dict[str, Any]:
     routes = disc.get("routes") or []
     # Probe which routes actually render, so canSee is grounded rather than guessed.
     seeable: dict[str, bool] = {}
+    probed: list[str] = []
     cannot_see: list[str] = []
     if routes:
         probe_base = await asyncio.to_thread(_data_root)
         probe_out = probe_base / f"dc-probe-{uuid.uuid4().hex[:12]}"
         await asyncio.to_thread(probe_out.mkdir, parents=True, exist_ok=True)
-        csv = ",".join(str(r.get("path", "")) for r in routes[:20] if r.get("path"))
+        probed = [str(r.get("path", "")) for r in routes[:_PROBE_ROUTES] if r.get("path")]
+        csv = ",".join(probed)
         # Read before the capture starts: any served file written at or after this
         # instant means the build output changed while the probe was screenshotting it.
         probe_started_ns = time.time_ns()
@@ -1018,7 +1022,14 @@ async def _discover_from_dir(directory: Path, handle: str) -> dict[str, Any]:
             continue
         # Default False: a route the probe returned no image for is not renderable
         # (marking it renderable walks the user into a render that always fails).
-        can = seeable.get(path, False)
+        # A route past the probe's first _PROBE_ROUTES was never tried, so the probe
+        # says nothing against it. When the probe rendered a screen there is a build,
+        # and /render captures an uncovered pick fresh (a failed one lands in
+        # couldNotSee), so it stays selectable. A parameter route does not: the
+        # capture skips it (capture-build.mjs's /[:*]/ filter). Nor does one with a
+        # comma, which the comma-joined --routes argument would split in two.
+        untried = bool(seeable) and path not in probed and not re.search(r"[:*,]", path)
+        can = seeable.get(path, untried)
         screens.append(
             {
                 # Index-prefixed so distinct routes that _slug() collapses onto the
