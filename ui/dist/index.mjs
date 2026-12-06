@@ -7494,7 +7494,7 @@ function DesignCritiquePage() {
 		}));
 		const missed = Array.isArray(out.couldNotSee) ? out.couldNotSee : [];
 		const method = await loadMethod();
-		const mine = seq === void 0 || runSeqRef.current === seq;
+		const mine = runSeqRef.current === seq;
 		if (mine) {
 			setCurrent({
 				report: null,
@@ -7597,14 +7597,17 @@ function DesignCritiquePage() {
 				setWriting(false);
 				activeSlotRef.current = "";
 				setPhase("scanning");
+				const seq = runSeqRef.current;
 				(async () => {
 					try {
 						const info = await designCritiqueApi.pollDiscover(job.discoverJob);
+						if (runSeqRef.current !== seq) return;
 						applyDiscovery(info, {
 							kind: job.kind || "",
 							value: job.value || ""
 						}, job.slotKey);
 					} catch (e) {
+						if (runSeqRef.current !== seq) return;
 						const flag = e;
 						if (flag && flag.cancelled) return;
 						clearJob(job.slotKey);
@@ -7637,11 +7640,14 @@ function DesignCritiquePage() {
 			setWriting(false);
 			activeSlotRef.current = "";
 			setPhase("analyzing");
+			const seq = runSeqRef.current;
 			(async () => {
 				try {
 					const out = await designCritiqueApi.pollRender(job.renderJob);
-					await critiqueRendered(out, job.slotKey, void 0, job.refBrief || "");
+					if (runSeqRef.current !== seq) return;
+					await critiqueRendered(out, job.slotKey, seq, job.refBrief || "");
 				} catch (e) {
+					if (runSeqRef.current !== seq) return;
 					const flag = e;
 					if (flag && flag.cancelled) return;
 					clearJob(job.slotKey);

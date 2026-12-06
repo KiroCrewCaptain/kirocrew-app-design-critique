@@ -532,12 +532,12 @@ export default function DesignCritiquePage() {
 
   // Shared post-render handling: turn rendered PNGs into a tool-free critique on a
   // fresh chat slot. Used by a fresh scoped run and by a resumed one (reconnecting
-  // to a stored backend render job). `seq` is undefined on resume, where the run
-  // is always the foreground one.
+  // to a stored backend render job). `seq` is the run sequence the caller saw
+  // before its render await; a later `+ New` moves it.
   const critiqueRendered = async (
     out: { screens: Array<{ step: number; label: string; path: string }>; couldNotSee: string[] },
     jobKey: string,
-    seq: number | undefined,
+    seq: number,
     brief: string,
   ) => {
     const rendered = Array.isArray(out.screens) ? out.screens.filter(s => s && s.path) : []
@@ -557,7 +557,7 @@ export default function DesignCritiquePage() {
     // the screen — keep critiquing in the background rather than stealing the
     // foreground back (which would strand the current run).
     const method = await loadMethod()
-    const mine = seq === undefined || runSeqRef.current === seq
+    const mine = runSeqRef.current === seq
     if (mine) { setCurrent({ report: null, screens: uploaded }); setScreenIdx(0) }
     await ask(IMAGES_PROMPT(paths, brief, method, missed), uploaded, mine)
   }
@@ -647,11 +647,15 @@ export default function DesignCritiquePage() {
         setCurrent({ report: null, screens: [] }); startClock(job.ts); setWriting(false)
         activeSlotRef.current = ''
         setPhase('scanning')
+        // Same supersede check as runRef: after `+ New` this scan no longer owns the screen.
+        const seq = runSeqRef.current
         ;(async () => {
           try {
             const info = await designCritiqueApi.pollDiscover(job.discoverJob as string)
+            if (runSeqRef.current !== seq) return
             applyDiscovery(info, { kind: job.kind || '', value: job.value || '' }, job.slotKey)
           } catch (e) {
+            if (runSeqRef.current !== seq) return
             const flag = e as Flagged
             if (flag && flag.cancelled) return
             clearJob(job.slotKey)
@@ -678,11 +682,15 @@ export default function DesignCritiquePage() {
       setCurrent({ report: null, screens: [] }); startClock(job.ts); setWriting(false)
       activeSlotRef.current = ''
       setPhase('analyzing')
+      // Same supersede check as runScoped: after `+ New` this render no longer owns the screen.
+      const seq = runSeqRef.current
       ;(async () => {
         try {
           const out = await designCritiqueApi.pollRender(job.renderJob as string)
-          await critiqueRendered(out, job.slotKey, undefined, job.refBrief || '')
+          if (runSeqRef.current !== seq) return
+          await critiqueRendered(out, job.slotKey, seq, job.refBrief || '')
         } catch (e) {
+          if (runSeqRef.current !== seq) return
           const flag = e as Flagged
           if (flag && flag.cancelled) return
           clearJob(job.slotKey)
