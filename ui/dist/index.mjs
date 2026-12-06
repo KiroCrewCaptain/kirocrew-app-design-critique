@@ -7238,7 +7238,7 @@ function DesignCritiquePage() {
 	* has been backgrounded by `+ New` must never write to the foreground.
 	*/
 	const isWatching = (slotKey) => activeSlotRef.current === slotKey && (phaseRef.current === "analyzing" || phaseRef.current === "uploading" || phaseRef.current === "scanning");
-	const finishReport = (slotKey, uploaded, raw) => {
+	const finishReport = (slotKey, uploaded, raw, sent = []) => {
 		const rep = normalizeReport(raw) || raw;
 		const screens = resolveScreens(rep, uploaded);
 		const cur = loadHistory();
@@ -7271,20 +7271,23 @@ function DesignCritiquePage() {
 		}
 		endRun(slotKey);
 		setCritiques(next);
-		if (isWatching(slotKey)) showReport(rep, screens, next.find((e) => e.slotKey === slotKey) || next[0]);
-		else setJustFinished({
+		if (isWatching(slotKey)) {
+			dropSentStaged(sent);
+			showReport(rep, screens, next.find((e) => e.slotKey === slotKey) || next[0]);
+		} else setJustFinished({
 			slotKey,
 			read: rep.overallRead || t("designCritiquePage.critique_ready_fallback"),
 			screens,
 			report: rep
 		});
 	};
-	const failWith = (e, slotKey) => {
+	const failWith = (e, slotKey, sent = []) => {
 		const flag = e;
 		if (flag && flag.cancelled) return;
 		const watching = isWatching(slotKey);
 		if (flag && flag.timeout) {
 			if (watching) {
+				dropSentStaged(sent);
 				setHint(t("designCritiquePage.still_working_on_this_one_it_s_kept_running_come"));
 				setPhase("error");
 			}
@@ -7301,7 +7304,7 @@ function DesignCritiquePage() {
 			message
 		}]);
 	};
-	const ask = async (prompt, uploaded, foreground = true) => {
+	const ask = async (prompt, uploaded, foreground = true, sent = []) => {
 		let slotKey = "";
 		try {
 			slotKey = await openSlot();
@@ -7315,9 +7318,9 @@ function DesignCritiquePage() {
 			});
 			await send(slotKey, prompt);
 			const rep = await pollForReport(slotKey);
-			finishReport(slotKey, uploaded, rep);
+			finishReport(slotKey, uploaded, rep, sent);
 		} catch (e) {
-			failWith(e, slotKey);
+			failWith(e, slotKey, sent);
 		}
 	};
 	const runImages = async (fileList) => {
@@ -7360,7 +7363,7 @@ function DesignCritiquePage() {
 				setScreenIdx(0);
 				setPhase("analyzing");
 			}
-			await ask(IMAGES_PROMPT(paths, void 0, method), uploaded, mine);
+			await ask(IMAGES_PROMPT(paths, void 0, method), uploaded, mine, files);
 		} catch (e) {
 			if (runSeqRef.current === seq) {
 				setErr(e instanceof Error ? e.message : t("designCritiquePage.something_went_wrong"));
@@ -7787,6 +7790,16 @@ function DesignCritiquePage() {
 		});
 		return [];
 	});
+	const dropSentStaged = (sent) => {
+		if (!sent.length) return;
+		setStaged((prev) => prev.filter((s) => {
+			if (!sent.includes(s.file)) return true;
+			try {
+				URL.revokeObjectURL(s.url);
+			} catch {}
+			return false;
+		}));
+	};
 	const onDrop = (e) => {
 		e.preventDefault();
 		setDragging(false);
@@ -7810,11 +7823,8 @@ function DesignCritiquePage() {
 	const canStart = !busy && (staged.length > 0 || !!refText.trim());
 	const start = () => {
 		if (!canStart) return;
-		if (staged.length) {
-			const files = staged.map((s) => s.file);
-			clearStaged();
-			runImages(files);
-		} else runRef(refText);
+		if (staged.length) runImages(staged.map((s) => s.file));
+		else runRef(refText);
 	};
 	const captureSelection = () => {
 		const w = window.getSelection && window.getSelection();

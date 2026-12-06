@@ -358,7 +358,7 @@ export default function DesignCritiquePage() {
     activeSlotRef.current === slotKey &&
     (phaseRef.current === 'analyzing' || phaseRef.current === 'uploading' || phaseRef.current === 'scanning')
 
-  const finishReport = (slotKey: string, uploaded: Screen[], raw: Report) => {
+  const finishReport = (slotKey: string, uploaded: Screen[], raw: Report, sent: File[] = []) => {
     // Normalise the model's JSON once, here, before it reaches history or render.
     // Every caller funnels through this, so no render site can be handed a
     // non-array for keep / couldNotSee / findings / steps / rules.
@@ -386,11 +386,14 @@ export default function DesignCritiquePage() {
     // and replace the second run's in-progress view with its own report. Any run
     // the user is no longer watching announces itself with the ready chip instead.
     const waiting = isWatching(slotKey)
-    if (waiting) showReport(rep, screens, next.find(e => e.slotKey === slotKey) || next[0])
+    // The run on screen is done with the screens it sent, so the composer the
+    // report opens (Send screenshots, Point me at a running URL) does not resend
+    // them. Screens staged since (after `+ New`) are not this run's to drop.
+    if (waiting) { dropSentStaged(sent); showReport(rep, screens, next.find(e => e.slotKey === slotKey) || next[0]) }
     else setJustFinished({ slotKey, read: rep.overallRead || i18nT('designCritiquePage.critique_ready_fallback'), screens, report: rep })
   }
 
-  const failWith = (e: unknown, slotKey: string) => {
+  const failWith = (e: unknown, slotKey: string, sent: File[] = []) => {
     const flag = e as Flagged
     if (flag && flag.cancelled) return
     // Same rule as finishReport: only the run on screen may change the screen.
@@ -398,7 +401,8 @@ export default function DesignCritiquePage() {
     // never by dropping the foreground run into an error state.
     const watching = isWatching(slotKey)
     if (flag && flag.timeout) {
-      if (watching) { setHint(i18nT('designCritiquePage.still_working_on_this_one_it_s_kept_running_come')); setPhase('error') }
+      // The run keeps going and still owns its screens, so a Start here must not send them twice.
+      if (watching) { dropSentStaged(sent); setHint(i18nT('designCritiquePage.still_working_on_this_one_it_s_kept_running_come')); setPhase('error') }
       return
     }
     endRun(slotKey)
@@ -409,7 +413,7 @@ export default function DesignCritiquePage() {
     else setBackgroundFailures(prev => [...prev.filter(f => f.slotKey !== slotKey), { slotKey, message }])
   }
 
-  const ask = async (prompt: string, uploaded: Screen[], foreground = true) => {
+  const ask = async (prompt: string, uploaded: Screen[], foreground = true, sent: File[] = []) => {
     let slotKey = ''
     try {
       slotKey = await openSlot()
@@ -421,8 +425,8 @@ export default function DesignCritiquePage() {
       saveJob({ stage: 'analyzing', slotKey, screens: uploaded || [], ts: Date.now() })
       await send(slotKey, prompt)
       const rep = await pollForReport<Report>(slotKey)
-      finishReport(slotKey, uploaded, rep)
-    } catch (e) { failWith(e, slotKey) }
+      finishReport(slotKey, uploaded, rep, sent)
+    } catch (e) { failWith(e, slotKey, sent) }
   }
 
   // One or many screenshots. Order is the order you gave them.
@@ -443,7 +447,7 @@ export default function DesignCritiquePage() {
       const method = await loadMethod()
       const mine = runSeqRef.current === seq
       if (mine) { setCurrent({ report: null, screens: uploaded }); setScreenIdx(0); setPhase('analyzing') }
-      await ask(IMAGES_PROMPT(paths, undefined, method), uploaded, mine)
+      await ask(IMAGES_PROMPT(paths, undefined, method), uploaded, mine, files)
     } catch (e) {
       // No slot exists yet at this point; ask() owns cleanup for the one it creates.
       if (runSeqRef.current === seq) { setErr(e instanceof Error ? e.message : i18nT('designCritiquePage.something_went_wrong')); setPhase('error') }
@@ -790,6 +794,14 @@ export default function DesignCritiquePage() {
   }
 
   const clearStaged = () => setStaged(prev => { prev.forEach(s => { try { URL.revokeObjectURL(s.url) } catch { /* ignore */ } }); return [] })
+  const dropSentStaged = (sent: File[]) => {
+    if (!sent.length) return
+    setStaged(prev => prev.filter(s => {
+      if (!sent.includes(s.file)) return true
+      try { URL.revokeObjectURL(s.url) } catch { /* ignore */ }
+      return false
+    }))
+  }
 
   const onDrop = (e: React.DragEvent) => { e.preventDefault(); setDragging(false); if (!busy) addFiles(e.dataTransfer && e.dataTransfer.files) }
   const onDragOver = (e: React.DragEvent) => { e.preventDefault(); if (!dragging) setDragging(true) }
@@ -800,7 +812,9 @@ export default function DesignCritiquePage() {
   const canStart = !busy && (staged.length > 0 || !!refText.trim())
   const start = () => {
     if (!canStart) return
-    if (staged.length) { const files = staged.map(s => s.file); clearStaged(); runImages(files) }
+    // Staged screens stay until the run's report lands (finishReport) or `+ New`,
+    // so a failed or cancelled run keeps them, as a pasted link is kept.
+    if (staged.length) runImages(staged.map(s => s.file))
     else runRef(refText)
   }
 
