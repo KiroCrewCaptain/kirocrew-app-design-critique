@@ -714,6 +714,8 @@ export default function DesignCritiquePage() {
         pollingRef.current.delete(job.slotKey)
         const flag = e as Flagged
         if (flag && flag.cancelled) return
+        // Same rule as failWith: after `+ New` this run no longer owns the screen.
+        if (!isWatching(job.slotKey)) { failWith(e, job.slotKey); return }
         if (flag && flag.timeout) {
           setHint(i18nT('designCritiquePage.still_working_on_this_one_it_s_kept_running_come_2'))
           setPhase('error'); return
@@ -953,6 +955,10 @@ export default function DesignCritiquePage() {
         // A real critique slot is in flight: keep it and show a pending row that
         // its own poller will fill in when it finishes.
         setCritiques(beginPendingCritique(k, (current && current.screens) || []))
+        // Hand back the screen: until the next run's ask() claims its own slot,
+        // isWatching() would still read this backgrounded run as the one on screen,
+        // and a second New or a Cancel would end it through `slot`.
+        activeSlotRef.current = ''; setSlot('')
       } else if (slot) {
         // Ref discovery/render phase: the synthetic scoping key has no poller, so a
         // pending row could never resolve (a permanent-pending run). The sequence
