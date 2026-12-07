@@ -7675,6 +7675,10 @@ function DesignCritiquePage() {
 				pollingRef.current.delete(job.slotKey);
 				const flag = e;
 				if (flag && flag.cancelled) return;
+				if (!isWatching(job.slotKey)) {
+					failWith(e, job.slotKey);
+					return;
+				}
 				if (flag && flag.timeout) {
 					setHint(t("designCritiquePage.still_working_on_this_one_it_s_kept_running_come_2"));
 					setPhase("error");
@@ -7995,8 +7999,11 @@ function DesignCritiquePage() {
 		clearStaged();
 		if (running) {
 			const k = activeSlotRef.current;
-			if (k) setCritiques(beginPendingCritique(k, current && current.screens || []));
-			else if (slot) {
+			if (k) {
+				setCritiques(beginPendingCritique(k, current && current.screens || []));
+				activeSlotRef.current = "";
+				setSlot("");
+			} else if (slot) {
 				clearJob(slot);
 				setSlot("");
 				setScope(null);
