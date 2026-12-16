@@ -172,7 +172,8 @@ giving it anything of your own.
   the findings and what could not be seen. The pictures and your questions are not
   in them, and a picture's location on your computer is replaced by the name of its
   screen. The Markdown uses the same labels as the page, in your language; the
-  findings stay as the critic wrote them. Your browser makes the file, so nothing
+  findings stay as the critic wrote them. A finding's category, such as
+  *Accessibility*, is only in the JSON. Your browser makes the file, so nothing
   more is sent to the AI model.
 - **What leaves your computer:** the screenshots and the critique prompt go to the
   same AI model as the rest of your Kiro Crew. When you give it a repository or a

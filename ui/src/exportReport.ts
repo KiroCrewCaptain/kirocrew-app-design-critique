@@ -49,25 +49,44 @@ const REPORTED_IMAGE_PATH = /[\\/][^\\/]*\.(?:png|jpe?g|webp|gif|avif|bmp|svg|he
 
 const SLASH = '(?:[\\\\/]|%2f|%5c)'
 
+/** Characters a model swaps for one another when it copies a name. */
+const ALIKE = ['\'‘’', '"“”', '-–—']
+
 /** One character of a path as the critic may write it: itself, escaped for
- *  Markdown, percent-encoded, or with its accent as a separate character. */
+ *  Markdown or percent-encoded, and with its accent as a separate character,
+ *  which is how a Mac can store it (`é` is then `e%CC%81` in an address). */
 function charPattern(c: string): string {
   if (/[a-z0-9]/i.test(c)) return c
   // Any run of whitespace: a line break here would be a space again in the file.
-  if (c === ' ') return '(?:\\\\?\\s|%20)+'
-  const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  // A Mac screenshot has a narrow no-break space before `PM`, and a Japanese
+  // keyboard types a wide one.
+  if (c === ' ') return '(?:\\\\?\\s|%20|%c2%a0|%e2%80%af|%e3%80%80)+'
+  const alike = ALIKE.find(group => group.includes(c))
+  return alike ? '(?:' + [...alike].map(spellings).join('|') + ')' : spellings(c)
+}
+
+function spellings(c: string): string {
+  const literal = c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const encoded = [...new TextEncoder().encode(c)].map(b => '%' + b.toString(16).padStart(2, '0')).join('')
-  return '(?:\\\\?' + literal(c) + '|' + encoded + '|' + literal(c.normalize('NFD')) + ')'
+  const apart = [...c.normalize('NFD')]
+  return '(?:\\\\?' + literal + '|' + encoded + (apart.length > 1 ? '|' + apart.map(charPattern).join('') : '') + ')'
 }
 
 /**
  * One path, however the critic may have spelled it. The prompt itself sends a
  * Windows path with `/` in one place and `\` in another, and escapes it as
- * `mdImageDest` does; the reply can add Markdown escapes or a `file://` address.
+ * `mdImageDest` does; the reply can add Markdown escapes or a `file://` address,
+ * and Git Bash and WSL write `C:` as `/c` and `/mnt/c`.
  */
 function pathPattern(path: string): RegExp {
-  const body = path.normalize('NFC').replace(/\s+/g, ' ').split(/[\\/]+/)
-    .map(part => [...part].map(charPattern).join('')).join(SLASH + '+')
+  const partPattern = (part: string, i: number) => {
+    const drive = i === 0 && /^([a-z]):$/i.exec(part)
+    return drive ? `(?:${drive[1]}(?::|%3a)|/(?:mnt/)?${drive[1]})` : [...part].map(charPattern).join('')
+  }
+  // As it is stored too: some keyboards type a letter that is neither of the
+  // forms `normalize` gives.
+  const body = '(?:' + [...new Set([path.normalize('NFC'), path])].map(form =>
+    form.replace(/\s+/g, ' ').split(/[\\/]+/).map(partPattern).join(SLASH + '+')).join('|') + ')'
   // A path that starts with a slash is tried once per run of slashes, not at each
   // one: a long run would otherwise take seconds.
   return new RegExp((/^[\\/]/.test(path) ? `(?:file:|(?<!${SLASH}))` : `(?:file:${SLASH}+)?`) + body, 'gi')
@@ -97,9 +116,13 @@ export function withoutImagePaths(text: string, screens: NamedImage[]): string {
 
 // ── Markdown ────────────────────────────────────────────────────────────────
 
+/** What ends an address, spaces or not: a text can put a quote, a dash or CJK
+ *  punctuation right after it. */
+const URL_STOP = '\\s<>`"“”‘’«»…—。，、；：！？（）「」『』【】《》'
 /** An address, without the punctuation that ends the sentence around it. It stops
- *  at a character reference (`&amp;`), which is decoded even inside `<…>`. */
-const URL_BODY = '(?:(?!&#?\\w+;)[^\\s<>`])*(?!&#?\\w+;)[^\\s<>`.,;:!?\'")\\]}*_~]'
+ *  at a character reference (`&amp;`), which is decoded even inside `<…>`, and at
+ *  the `](` of a Markdown link. */
+const URL_BODY = `(?:(?!&#?\\w+;|\\]\\()[^${URL_STOP}])*(?!&#?\\w+;|\\]\\()[^${URL_STOP}.,;:!?')\\]}*_~]`
 
 /**
  * Text a Markdown escape does not protect, in two groups.
@@ -107,10 +130,11 @@ const URL_BODY = '(?:(?!&#?\\w+;)[^\\s<>`])*(?!&#?\\w+;)[^\\s<>`.,;:!?\'")\\]}*_
  * 1. An `http` address. GitHub links a bare one from the source text, so a
  *    backslash written inside it, or right after it, becomes part of the address.
  * 2. What GitHub rewrites AFTER rendering, when the backslashes are gone: an
- *    account (`@media`), an issue (`#333`, `GH-12`), a commit (`a/b@1a2b3c4`), an
- *    emoji (`:hover:`) and math (`$a$`). `www.` and `ftp` addresses are here too:
- *    GitHub has no bracketed form for them. What directly follows a mention stays
- *    with it, because GitHub would read an `@` right after the code as a new one.
+ *    account (`@media`), an issue (`#333`, `GH-12`, `a/b/issues/3`), a commit
+ *    (`a/b@1a2b3c4`, a full hash), an emoji (`:hover:`) and math (`$a$`). `www.`
+ *    and `ftp` addresses are here too: GitHub has no bracketed form for them. What
+ *    directly follows a mention stays with it, because GitHub would read an `@`
+ *    right after the code as a new one.
  */
 const SPECIAL = new RegExp(
   '(https?://' + URL_BODY + ')|(' + [
@@ -119,12 +143,44 @@ const SPECIAL = new RegExp(
     '(?<=\\w)@[0-9a-f]{7}[\\w/@#-]*',
     '#\\d[\\w/@#-]*',
     '\\bGH-\\d[\\w/@#-]*',
-    ':(?:(?=[\\d_+-]*[a-z])[\\w+-]+|[+-]1|100|1234):',
+    '(?<![\\w.-])(?:github\\.com/)?[\\w.-]+/[\\w.-]+/(?:issues|pull|discussions)/\\d[\\w/@#-]*',
+    '\\b[0-9a-f]{40}[\\w/@#-]*',
+    // Not the `:https:` of `see:https://…`.
+    ':(?!(?:https?|ftp)://)(?:(?=[\\d_+-]*[a-z])[\\w+-]+|[+-]1|100|1234):',
     // Only a `$` that has a closing one: two prices in a sentence are not math.
     '\\$(?=\\S)(?=[^$]+\\$(?!\\d))[^\\s`]*',
   ].join('|') + ')',
   'gi',
 )
+
+/**
+ * The addresses GitHub does not leave as written, even inside `<…>`: it shortens
+ * them (`#18`, `1a2b3c4`), links the issue to the page the file is pasted in, and
+ * replaces pinned lines of a file with the code itself. One inside another GitHub
+ * address counts too (`github.com/login?return_to=…`), but not inside any other.
+ */
+const REWRITTEN_ADDRESS = new RegExp(
+  '^https://github\\.com/(?:.*https://github\\.com/)?[\\w.-]+/[\\w.-]+/' +
+  '(?:(?:issues|pull|discussions)/\\d|commit/|compare/|security/advisories/|blob/[0-9a-f]{40}/)',
+  'i',
+)
+
+const OPENER: Record<string, string> = { ')': '(', ']': '[', '}': '{' }
+
+/**
+ * Where the address in `line` from `start` to `end` really ends. `URL_BODY` drops
+ * a closing bracket, which is right for `(see https://a.io)`, but one that the
+ * address itself opened is part of it: `…/wiki/Fitts_(law)`.
+ */
+function withClosingBrackets(line: string, start: number, end: number): number {
+  const open: string[] = []
+  for (const c of line.slice(start, end)) {
+    if ('([{'.includes(c)) open.push(c)
+    else if (open.length && OPENER[c] === open[open.length - 1]) open.pop()
+  }
+  while (open.length && OPENER[line[end]] === open[open.length - 1]) { open.pop(); end++ }
+  return end
+}
 
 const escapeMarkdown = (text: string): string =>
   text.replace(/[\\`*_[\]<~#]|&(?=#?\w+;)/g, '\\$&')
@@ -141,9 +197,15 @@ function inline(text: string): string {
   const flush = () => { if (code) out += '`' + code + '`'; code = '' }
   const plain = (s: string) => { if (s) { flush(); out += escapeMarkdown(s) } }
   for (const m of line.matchAll(SPECIAL)) {
-    plain(line.slice(at, m.index))
-    if (m[1]) { flush(); out += '<' + m[1] + '>' } else code += m[0]
-    at = m.index + m[0].length
+    const end = withClosingBrackets(line, m.index, m.index + m[0].length)
+    const isLink = m[1] && !REWRITTEN_ADDRESS.test(line.slice(m.index, end))
+    let start = m.index
+    // A `$` right before code opens GitHub's other math form, so it goes inside.
+    while (!isLink && start > at && line[start - 1] === '$') start--
+    plain(line.slice(at, start))
+    const found = line.slice(start, end)
+    if (isLink) { flush(); out += '<' + found + '>' } else code += found
+    at = end
   }
   plain(line.slice(at))
   flush()

@@ -127,6 +127,8 @@ describe('model text in the Markdown', () => {
     'https://example.com/a@github www.example.com/a_b</b> *www.example.com*',
     'logo@2x.png a_b@example.com 10:30:45 a:hover:b',
     'https://example.com/?a=1&#35;b&amp;c ftp://example.com/a_b@me',
+    'https://example.com/a_(b) (https://example.com/{id}) https://github.com/a/b/issues/6#x_(y), https://example.com/a(b',
+    'note:https://example.com/a_b, a/b/issues/6_x_ b25a53bc1e023b993140a15d012169391617b1e1',
   ]
 
   it.each(HOSTILE)('renders as the same characters: %s', text => {
@@ -157,6 +159,8 @@ describe('model text in the Markdown', () => {
     // Rendered by GitHub's own API: these three are still rewritten without this.
     expect(source('$a$https://example.com')).toBe('`$a$https://example.com`')
     expect(source('$a$gh-1')).toBe('`$a$gh-1`')
+    expect(source('$#1$5')).toBe('`$#1`$5')
+    expect(source('at $$@me')).toBe('at `$$@me`')
     expect(source('ftp://example.com/@me')).toBe('`ftp://example.com/@me`')
     expect(source('www.example.com/a_b :100: :+1:')).toBe('`www.example.com/a_b` `:100:` `:+1:`')
     expect(source('a/b@b25a53b@c, me@example.com')).toBe('a/b`@b25a53b@c`, me@example.com')
@@ -174,15 +178,61 @@ describe('model text in the Markdown', () => {
     expect(source('https://example.com/a_b</b>')).toBe('<https://example.com/a_b>\\</b>')
     expect(source('See https://example.com.')).toBe('See <https://example.com>.')
   })
+
+  it('links the whole address, with the brackets it opened and no others', () => {
+    const links = (text: string) => [...rendered(source(text)).querySelectorAll('a')].map(a => decodeURI(a.getAttribute('href')!))
+    const law = 'https://en.wikipedia.org/wiki/Fitts_(law)'
+    for (const url of [law, 'https://example.com/?id[]', 'https://example.com/users/{id}', 'https://example.com/a_(b_(c))', 'https://example.com/a_(b)/c', 'https://example.com/([{x}])']) {
+      for (const text of [url, `See ${url}.`, `(see ${url})`, `(${url}), then`, `[${url}]`, `{${url}}`, `"${url}"`]) expect(links(text), text).toEqual([url])
+    }
+    expect(links('(see https://example.com/x)) [https://example.com/y] {https://example.com/z}'))
+      .toEqual(['https://example.com/x', 'https://example.com/y', 'https://example.com/z'])
+    // Text right after the address, with no space between them.
+    for (const text of ['“https://example.com/x”', 'https://example.com/x…', 'https://example.com/x—which', '「https://example.com/x」', '（https://example.com/x）', '詳細は https://example.com/x。次', '<img src="https://example.com/x"/>', 'url("https://example.com/x")format("woff2")']) {
+      expect(links(text), text).toEqual(['https://example.com/x'])
+      expect(rendered(source(text)).querySelector('p, h1')!.textContent, text).toBe(text)
+    }
+    expect(links('"https://example.com/x","https://example.com/y"')).toEqual(['https://example.com/x', 'https://example.com/y'])
+    expect(links('[https://example.com/x](https://example.com/y)')).toEqual(['https://example.com/x', 'https://example.com/y'])
+    expect(links('https://example.com/日本–x')).toEqual(['https://example.com/日本–x'])
+    expect(links('https://example.com/a(b https://example.com/a(b]')).toEqual(['https://example.com/a(b', 'https://example.com/a(b'])
+  })
+
+  it('keeps in code the GitHub addresses that GitHub itself would shorten and link', () => {
+    const repo = 'https://github.com/KiroCrewCaptain/kirocrew-app-design-critique/'
+    const sha = 'b25a53bc1e023b993140a15d012169391617b1e1'
+    for (const path of [
+      'issues/6', 'issues/6#issuecomment-1', 'pull/18', 'pull/18/commits/b25a53b', 'discussions/1', 'commit/' + sha,
+      'compare/main...dev', 'security/advisories/GHSA-1111-2222-3333', 'blob/' + sha + '/README.md#L1-L3',
+    ]) expect(source('(see ' + repo + path + ').')).toBe('(see `' + repo + path + '`).')
+    expect(source('https://github.com/login?return_to=' + repo + 'issues/6')).toMatch(/^`.*`$/)
+    // GitHub links these without an address too.
+    expect(source('github.com/a/b/issues/6, a/b/pull/18 or /a/b/discussions/2.')).toBe('`github.com/a/b/issues/6`, `a/b/pull/18` or /`a/b/discussions/2`.')
+    expect(source('at ' + sha + ', ' + sha + '@me')).toBe('at `' + sha + '`, `' + sha + '@me`')
+    expect(source('see:' + repo + 'issues/6 or:https://example.com/a')).toBe('see:`' + repo + 'issues/6` or:<https://example.com/a>')
+    expect(source('see vercel/next.js/issues/6#issuecomment-1')).toBe('see `vercel/next.js/issues/6#issuecomment-1`')
+    expect(source('note:http://example.com/a_b note:ftp://x.io/a')).toBe('note:<http://example.com/a_b> note:`ftp://x.io/a`')
+    expect(source('1234567 users, effaced, a/b/issues/new')).toBe('1234567 users, effaced, a/b/issues/new')
+    for (const url of [repo + 'issues', repo + 'issues/new', 'https://web.archive.org/web/2024/' + repo + 'issues/6', repo + 'blob/main/README.md', repo + 'releases/tag/v1.0.0', 'https://github.com/github', 'https://example.com/a/b/issues/6']) {
+      expect(source(url)).toBe('<' + url + '>')
+    }
+  })
 })
 
 describe('long input', () => {
-  it.each(['/', '\\', ':a', 'a', '%2f', '@', '$', 'https://'])('stays fast for a long run of %s', unit => {
+  it.each(['/', '\\', ':a', 'a', '%2f', '@', '$', 'https://', 'https://a(', 'https://a)', 'https://github.com/a/b/', 'a/', 'a.', 'a/b/issues/'])('stays fast for a long run of %s', unit => {
     const text = (unit === ':a' ? ':' : '') + (unit === ':a' ? 'a' : unit).repeat(30_000)
     const began = performance.now()
     reportMarkdown({ overallRead: text }, ONE)
     reportJson({ overallRead: text }, ONE)
     // Quadratic matching took seconds here; a linear one takes milliseconds.
+    expect(performance.now() - began).toBeLessThan(1500)
+  })
+
+  it('stays fast for an address with many nested brackets', () => {
+    const url = 'https://a.io/' + '('.repeat(30_000) + ')'.repeat(30_000)
+    const began = performance.now()
+    expect(source(url)).toBe('<' + url + '>')
     expect(performance.now() - began).toBeLessThan(1500)
   })
 })
@@ -219,14 +269,31 @@ describe('image paths', () => {
       const spellings = {
         prompt: mdImageDest(path).replace(/^<|>$/g, ''),
         escaped: slashed.replace(/[_()]/g, '\\$&'),
+        shell: slashed.replace(/ /g, '\\ '),
+        bash: slashed.replace(/^C:/, '/c'),
+        wsl: slashed.replace(/^C:/, '/mnt/c'),
         wrapped: path.replace(' ', '\r\n'),
         address: 'file://' + encodeURI(slashed),
         component: encodeURIComponent(path),
         accents: path.normalize('NFD'),
+        'accents address': 'file://' + encodeURI(slashed.normalize('NFD')),
+        'accents component': encodeURIComponent(path.normalize('NFD')),
       }
-      for (const [how, text] of Object.entries(spellings)) expect(read(path, 'See ' + text + '.'), how + ' ' + path).toBe('See Cart.')
+      for (const [how, text] of Object.entries(spellings)) {
+        // The screen's own path can have its accents either way too.
+        for (const form of ['NFC', 'NFD']) expect(read(path.normalize(form), 'See ' + text + '.'), [how, form, path].join(' ')).toBe('See Cart.')
+      }
     }
-    expect(read('/Users/zoe/at 2.12\u202fPM.png', '/Users/zoe/at 2.12 PM.png')).toBe('Cart')
+    const shot = '/Users/zoe/at 2.12\u202fPM.png'
+    for (const text of ['/Users/zoe/at 2.12 PM.png', encodeURI(shot), encodeURI(shot.replace('\u202f', '\u00a0'))]) expect(read(shot, text)).toBe('Cart')
+    // Neither normal form: what a Vietnamese keyboard types. And a wide space.
+    for (const path of ['/Users/ti\u00ea\u0301n/a.png', '/Users/a/\u753b\u9762\u30001.png']) {
+      for (const text of [path, encodeURI(path)]) expect(read(path, text)).toBe('Cart')
+    }
+    expect(read('/Users/zoe/Zoe’s – b.png', "/Users/zoe/Zoe's - b.png")).toBe('Cart')
+    expect(read("/Users/zoe/Zoe's-b.png", encodeURI('/Users/zoe/Zoe’s—b.png'))).toBe('Cart')
+    // Two marks on one letter, and a script whose letters come apart.
+    for (const path of ['/Users/ti\u1ebfn/a.png', '/Users/\ud55c\uae00/a.png']) expect(read(path, encodeURI(path.normalize('NFD')))).toBe('Cart')
   })
 
   it('never uses a label that is another screen\'s path', () => {
