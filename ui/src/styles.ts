@@ -10,15 +10,18 @@ export const S: Record<string, CSSProperties> = {
   shell: { display: 'flex', height: '100%', minHeight: 0, fontFamily: 'system-ui, sans-serif', color: 'var(--text)' },
   rail: { width: RAIL_W, flexShrink: 0, borderRight: '1px solid var(--border)', background: 'rgba(127,127,127,0.05)', overflowY: 'auto', padding: '18px 18px 24px' },
   railNarrow: { width: '100%', borderRight: 'none', borderBottom: '1px solid var(--border)', maxHeight: '52vh' },
-  railHead: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' },
-  title: { fontSize: '17px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '9px', flex: 1, minWidth: 0 },
-  railCtrls: { display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 },
+  // Wraps: with a long language the title and the buttons do not fit on one line.
+  railHead: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', marginBottom: '12px' },
+  title: { fontSize: '17px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '9px', flex: '1 1 auto', minWidth: 0 },
+  // The menus are placed against this group, not their own button: it always ends at
+  // the rail's right edge, and the rail clips a menu that runs past its left one.
+  railCtrls: { position: 'relative', display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: '8px', marginLeft: 'auto' },
   runChip: { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 9px', fontSize: '11.5px', fontWeight: 600, borderRadius: '999px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--muted)', cursor: 'pointer', flexShrink: 0 },
   readyChip: { borderColor: 'var(--accent)', color: 'var(--accent)' },
   // An in-flight critique in the list: muted so it reads as not-yet-a-result.
   pendingRead: { color: 'var(--muted)', fontStyle: 'italic' },
   railBtn: { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 10px', fontSize: '12px', fontWeight: 600, borderRadius: '7px', cursor: 'pointer', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)' },
-  menu: { position: 'absolute', top: '32px', right: 0, width: '300px', maxHeight: '360px', overflowY: 'auto', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', padding: '6px', zIndex: 50, boxShadow: '0 10px 30px rgba(0,0,0,.4)' },
+  menu: { position: 'absolute', top: 'calc(100% + 5px)', right: 0, width: '300px', maxHeight: '360px', overflowY: 'auto', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', padding: '6px', zIndex: 50, boxShadow: '0 10px 30px rgba(0,0,0,.4)' },
   menuItem: { display: 'flex', gap: '9px', alignItems: 'center', padding: '7px', borderRadius: '8px', cursor: 'pointer' },
   menuThumb: { width: '48px', height: '32px', objectFit: 'cover', borderRadius: '5px', border: '1px solid var(--border)', flexShrink: 0 },
   menuRead: { fontSize: '12.5px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },

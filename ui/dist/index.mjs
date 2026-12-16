@@ -171,6 +171,10 @@ var CATALOGS = {
 			"critique_untitled": "ক্রিটিক",
 			"design_critique": "Design Critique",
 			"enlarge": "বড় করুন",
+			"export": "এক্সপোর্ট",
+			"export_this_critique": "এই ক্রিটিক এক্সপোর্ট করুন",
+			"export_markdown": "Markdown হিসেবে ডাউনলোড করুন",
+			"export_json": "JSON হিসেবে ডাউনলোড করুন",
 			"full_size": "পূর্ণ আকার",
 			"full_size_view": "পূর্ণ আকারে দেখুন",
 			"history_count": "ইতিহাস ({{n}})",
@@ -427,6 +431,10 @@ var CATALOGS = {
 			"critique_untitled": "Kritik",
 			"design_critique": "Design Critique",
 			"enlarge": "Vergrößern",
+			"export": "Exportieren",
+			"export_this_critique": "Diese Kritik exportieren",
+			"export_markdown": "Als Markdown herunterladen",
+			"export_json": "Als JSON herunterladen",
 			"full_size": "volle Größe",
 			"full_size_view": "Ansicht in voller Größe",
 			"history_count": "Verlauf ({{n}})",
@@ -641,6 +649,10 @@ var CATALOGS = {
 			"critique_untitled": "Critique",
 			"design_critique": "Design Critique",
 			"enlarge": "Enlarge",
+			"export": "Export",
+			"export_this_critique": "Export this critique",
+			"export_markdown": "Download as Markdown",
+			"export_json": "Download as JSON",
 			"full_size": "full size",
 			"full_size_view": "Full size view",
 			"history_count": "History ({{n}})",
@@ -941,6 +953,10 @@ var CATALOGS = {
 			"critique_untitled": "Crítica",
 			"design_critique": "Design Critique",
 			"enlarge": "Ampliar",
+			"export": "Exportar",
+			"export_this_critique": "Exportar esta crítica",
+			"export_markdown": "Descargar como Markdown",
+			"export_json": "Descargar como JSON",
 			"full_size": "tamaño completo",
 			"full_size_view": "Vista a tamaño completo",
 			"history_count": "Historial ({{n}})",
@@ -1208,6 +1224,10 @@ var CATALOGS = {
 			"critique_untitled": "Critique",
 			"design_critique": "Design Critique",
 			"enlarge": "Agrandir",
+			"export": "Exporter",
+			"export_this_critique": "Exporter cette critique",
+			"export_markdown": "Télécharger en Markdown",
+			"export_json": "Télécharger en JSON",
 			"full_size": "taille réelle",
 			"full_size_view": "Affichage taille réelle",
 			"history_count": "Historique ({{n}})",
@@ -1473,6 +1493,10 @@ var CATALOGS = {
 			"critique_untitled": "समीक्षा",
 			"design_critique": "Design Critique",
 			"enlarge": "बड़ा करें",
+			"export": "एक्सपोर्ट",
+			"export_this_critique": "यह समीक्षा एक्सपोर्ट करें",
+			"export_markdown": "Markdown के रूप में डाउनलोड करें",
+			"export_json": "JSON के रूप में डाउनलोड करें",
 			"full_size": "पूरा आकार",
 			"full_size_view": "पूरे आकार में देखें",
 			"history_count": "इतिहास ({{n}})",
@@ -1731,6 +1755,10 @@ var CATALOGS = {
 			"critique_untitled": "Critica",
 			"design_critique": "Design Critique",
 			"enlarge": "Ingrandisci",
+			"export": "Esporta",
+			"export_this_critique": "Esporta questa critica",
+			"export_markdown": "Scarica come Markdown",
+			"export_json": "Scarica come JSON",
 			"full_size": "dimensione reale",
 			"full_size_view": "Vista a dimensione reale",
 			"history_count": "Cronologia ({{n}})",
@@ -1994,6 +2022,10 @@ var CATALOGS = {
 			"critique_untitled": "批評",
 			"design_critique": "Design Critique",
 			"enlarge": "拡大",
+			"export": "エクスポート",
+			"export_this_critique": "この批評をエクスポート",
+			"export_markdown": "Markdown でダウンロード",
+			"export_json": "JSON でダウンロード",
 			"full_size": "実際のサイズ",
 			"full_size_view": "実際のサイズで表示",
 			"history_count": "履歴（{{n}}）",
@@ -2239,6 +2271,10 @@ var CATALOGS = {
 			"critique_untitled": "비평",
 			"design_critique": "Design Critique",
 			"enlarge": "확대",
+			"export": "내보내기",
+			"export_this_critique": "이 비평 내보내기",
+			"export_markdown": "Markdown으로 다운로드",
+			"export_json": "JSON으로 다운로드",
 			"full_size": "실제 크기",
 			"full_size_view": "실제 크기로 보기",
 			"history_count": "기록 ({{n}})",
@@ -2488,6 +2524,10 @@ var CATALOGS = {
 			"critique_untitled": "Crítica",
 			"design_critique": "Design Critique",
 			"enlarge": "Ampliar",
+			"export": "Exportar",
+			"export_this_critique": "Exportar esta crítica",
+			"export_markdown": "Baixar em Markdown",
+			"export_json": "Baixar em JSON",
 			"full_size": "tamanho real",
 			"full_size_view": "Visualização em tamanho real",
 			"history_count": "Histórico ({{n}})",
@@ -2757,6 +2797,10 @@ var CATALOGS = {
 			"critique_untitled": "Разбор",
 			"design_critique": "Design Critique",
 			"enlarge": "Увеличить",
+			"export": "Экспорт",
+			"export_this_critique": "Экспортировать этот разбор",
+			"export_markdown": "Скачать в Markdown",
+			"export_json": "Скачать в JSON",
 			"full_size": "полный размер",
 			"full_size_view": "Просмотр в полном размере",
 			"history_count": "История ({{n}})",
@@ -3029,6 +3073,10 @@ var CATALOGS = {
 			"critique_untitled": "评审",
 			"design_critique": "Design Critique",
 			"enlarge": "放大",
+			"export": "导出",
+			"export_this_critique": "导出此评审",
+			"export_markdown": "下载为 Markdown",
+			"export_json": "下载为 JSON",
 			"full_size": "原始尺寸",
 			"full_size_view": "查看原图",
 			"history_count": "历史记录（{{n}}）",
@@ -3319,7 +3367,7 @@ var SEV = {
 		icon: Sparkle
 	}
 };
-var sevOf = (s) => SEV[s] || SEV.cosmetic;
+var sevOf = (s) => Object.prototype.hasOwnProperty.call(SEV, String(s)) ? SEV[s] : SEV.cosmetic;
 /**
 * The same four kinds as catalog keys, for the places the kind is SHOWN rather
 * than sent to the model. Split from `KIND_LABEL` rather than replacing it
@@ -3756,6 +3804,7 @@ var S = {
 	},
 	railHead: {
 		display: "flex",
+		flexWrap: "wrap",
 		alignItems: "center",
 		gap: "10px",
 		marginBottom: "12px"
@@ -3766,14 +3815,17 @@ var S = {
 		display: "flex",
 		alignItems: "center",
 		gap: "9px",
-		flex: 1,
+		flex: "1 1 auto",
 		minWidth: 0
 	},
 	railCtrls: {
+		position: "relative",
 		display: "flex",
+		flexWrap: "wrap",
+		justifyContent: "flex-end",
 		alignItems: "center",
 		gap: "8px",
-		flexShrink: 0
+		marginLeft: "auto"
 	},
 	runChip: {
 		display: "inline-flex",
@@ -3812,7 +3864,7 @@ var S = {
 	},
 	menu: {
 		position: "absolute",
-		top: "32px",
+		top: "calc(100% + 5px)",
 		right: 0,
 		width: "300px",
 		maxHeight: "360px",
@@ -5865,6 +5917,292 @@ var unmarkLive = (k) => {
 	if (!k) return;
 	writeLive(readLive().filter((r) => r.k !== k));
 };
+// src/exportReport.ts
+/**
+* The report as a file: Markdown to paste into a pull request or a ticket, and
+* JSON for another tool. Both are pure functions over the report on screen, with
+* no model call, so the file says what the page says.
+*
+* The ordering and step rules live here and the page imports them, so the screen
+* and the file cannot drift apart.
+*/
+var bySev = (a, b) => sevOf(a.severity).rank - sevOf(b.severity).rank;
+var stepOf = (f) => Array.isArray(f.steps) && f.steps.length ? f.steps[0] : 1;
+var isFlowFinding = (f) => f.scope === "flow" || Array.isArray(f.steps) && f.steps.length > 1;
+/**
+* Every step a finding involves, in order and once each: `1, 4`.
+*
+* The page's badge shows a range (`1–4`), which is fine beside the screens. Away
+* from them it would send the reader to steps 2 and 3, so a file names each one.
+*/
+var stepList = (f) => [...new Set(Array.isArray(f.steps) ? f.steps : [])].sort((a, b) => a - b).join(", ");
+var imagesOf = (report, screens) => [...screens, ...(report.screens || []).map((s, i) => ({
+	...s,
+	step: s.step ?? i + 1
+}))];
+/** The disk path behind a `/api/file-raw?path=…` url; '' for any other url. */
+function pathInUrl(url) {
+	const query = (url || "").indexOf("?");
+	return query < 0 ? "" : new URLSearchParams(url.slice(query)).get("path") || "";
+}
+/**
+* A path the critic reported is its own echo, and it can be a placeholder or a
+* bare word. Replacing a word like `screen` everywhere would garble the text, so
+* only something shaped like a path to an image counts.
+*/
+var REPORTED_IMAGE_PATH = /[\\/][^\\/]*\.(?:png|jpe?g|webp|gif|avif|bmp|svg|hei[cf]|tiff?)$/i;
+var SLASH = "(?:[\\\\/]|%2f|%5c)";
+/** Characters a model swaps for one another when it copies a name. */
+var ALIKE = [
+	"'‘’",
+	"\"“”",
+	"-–—"
+];
+/** One character of a path as the critic may write it: itself, escaped for
+*  Markdown or percent-encoded, and with its accent as a separate character,
+*  which is how a Mac can store it (`é` is then `e%CC%81` in an address). */
+function charPattern(c) {
+	if (/[a-z0-9]/i.test(c)) return c;
+	if (c === " ") return "(?:\\\\?\\s|%20|%c2%a0|%e2%80%af|%e3%80%80)+";
+	const alike = ALIKE.find((group) => group.includes(c));
+	return alike ? "(?:" + [...alike].map(spellings).join("|") + ")" : spellings(c);
+}
+function spellings(c) {
+	const literal = c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const encoded = [...new TextEncoder().encode(c)].map((b) => "%" + b.toString(16).padStart(2, "0")).join("");
+	const apart = [...c.normalize("NFD")];
+	return "(?:\\\\?" + literal + "|" + encoded + (apart.length > 1 ? "|" + apart.map(charPattern).join("") : "") + ")";
+}
+/**
+* One path, however the critic may have spelled it. The prompt itself sends a
+* Windows path with `/` in one place and `\` in another, and escapes it as
+* `mdImageDest` does; the reply can add Markdown escapes or a `file://` address,
+* and Git Bash and WSL write `C:` as `/c` and `/mnt/c`.
+*/
+function pathPattern(path) {
+	const partPattern = (part, i) => {
+		const drive = i === 0 && /^([a-z]):$/i.exec(part);
+		return drive ? `(?:${drive[1]}(?::|%3a)|/(?:mnt/)?${drive[1]})` : [...part].map(charPattern).join("");
+	};
+	const body = "(?:" + [.../* @__PURE__ */ new Set([path.normalize("NFC"), path])].map((form) => form.replace(/\s+/g, " ").split(/[\\/]+/).map(partPattern).join(SLASH + "+")).join("|") + ")";
+	return new RegExp((/^[\\/]/.test(path) ? `(?:file:|(?<!${SLASH}))` : `(?:file:${SLASH}+)?`) + body, "gi");
+}
+/**
+* `text` with the screen's name in place of every known path of a critiqued
+* image. An absolute path carries the person's user name, and the file is made to
+* be posted somewhere. Removing the `path` field alone would not do: the prompt
+* gives the critic the paths, so any sentence it writes can quote one.
+*/
+function withoutImagePaths(text, screens) {
+	const known = screens.flatMap((s) => {
+		const reported = s.path && REPORTED_IMAGE_PATH.test(s.path) ? s.path : "";
+		return [pathInUrl(s.url), reported].filter(Boolean).map((path) => ({
+			path,
+			pattern: pathPattern(path),
+			screen: s
+		}));
+	}).sort((a, b) => b.path.length - a.path.length);
+	return known.reduce((out, { pattern, screen }) => out.replace(pattern, () => {
+		const label = (screen.label || "").trim();
+		return label && !known.some((k) => label.search(k.pattern) >= 0) ? label : t("designCritiquePage.screen_n", { n: fmtNumber(screen.step) });
+	}), text);
+}
+/** What ends an address, spaces or not: a text can put a quote, a dash or CJK
+*  punctuation right after it. */
+var URL_STOP = "\\s<>`\"“”‘’«»…—。，、；：！？（）「」『』【】《》";
+/** An address, without the punctuation that ends the sentence around it. It stops
+*  at a character reference (`&amp;`), which is decoded even inside `<…>`, and at
+*  the `](` of a Markdown link. */
+var URL_BODY = `(?:(?!&#?\\w+;|\\]\\()[^${URL_STOP}])*(?!&#?\\w+;|\\]\\()[^${URL_STOP}.,;:!?')\\]}*_~]`;
+/**
+* Text a Markdown escape does not protect, in two groups.
+*
+* 1. An `http` address. GitHub links a bare one from the source text, so a
+*    backslash written inside it, or right after it, becomes part of the address.
+* 2. What GitHub rewrites AFTER rendering, when the backslashes are gone: an
+*    account (`@media`), an issue (`#333`, `GH-12`, `a/b/issues/3`), a commit
+*    (`a/b@1a2b3c4`, a full hash), an emoji (`:hover:`) and math (`$a$`). `www.`
+*    and `ftp` addresses are here too: GitHub has no bracketed form for them. What
+*    directly follows a mention stays with it, because GitHub would read an `@`
+*    right after the code as a new one.
+*/
+var SPECIAL = new RegExp("(https?://" + URL_BODY + ")|(" + [
+	"(?:www\\.|ftp://)" + URL_BODY,
+	"(?<![a-z0-9])@[a-z0-9][\\w/@#-]*",
+	"(?<=\\w)@[0-9a-f]{7}[\\w/@#-]*",
+	"#\\d[\\w/@#-]*",
+	"\\bGH-\\d[\\w/@#-]*",
+	"(?<![\\w.-])(?:github\\.com/)?[\\w.-]+/[\\w.-]+/(?:issues|pull|discussions)/\\d[\\w/@#-]*",
+	"\\b[0-9a-f]{40}[\\w/@#-]*",
+	":(?!(?:https?|ftp)://)(?:(?=[\\d_+-]*[a-z])[\\w+-]+|[+-]1|100|1234):",
+	"\\$(?=\\S)(?=[^$]+\\$(?!\\d))[^\\s`]*"
+].join("|") + ")", "gi");
+/**
+* The addresses GitHub does not leave as written, even inside `<…>`: it shortens
+* them (`#18`, `1a2b3c4`), links the issue to the page the file is pasted in, and
+* replaces pinned lines of a file with the code itself. One inside another GitHub
+* address counts too (`github.com/login?return_to=…`), but not inside any other.
+*/
+var REWRITTEN_ADDRESS = /* @__PURE__ */ new RegExp("^https://github\\.com/(?:.*https://github\\.com/)?[\\w.-]+/[\\w.-]+/(?:(?:issues|pull|discussions)/\\d|commit/|compare/|security/advisories/|blob/[0-9a-f]{40}/)", "i");
+var OPENER = {
+	")": "(",
+	"]": "[",
+	"}": "{"
+};
+/**
+* Where the address in `line` from `start` to `end` really ends. `URL_BODY` drops
+* a closing bracket, which is right for `(see https://a.io)`, but one that the
+* address itself opened is part of it: `…/wiki/Fitts_(law)`.
+*/
+function withClosingBrackets(line, start, end) {
+	const open = [];
+	for (const c of line.slice(start, end)) if ("([{".includes(c)) open.push(c);
+	else if (open.length && OPENER[c] === open[open.length - 1]) open.pop();
+	while (open.length && OPENER[line[end]] === open[open.length - 1]) {
+		open.pop();
+		end++;
+	}
+	return end;
+}
+var escapeMarkdown = (text) => text.replace(/[\\`*_[\]<~#]|&(?=#?\w+;)/g, "\\$&");
+/**
+* Model text as one line of Markdown that renders as the same characters, with
+* each run of whitespace reduced to a space. A finding that quotes `<button>`
+* would otherwise lose it, and a line that starts with `#` would become a heading.
+*/
+function inline(text) {
+	const line = text.replace(/\s+/g, " ").trim();
+	let out = "", code = "", at = 0;
+	const flush = () => {
+		if (code) out += "`" + code + "`";
+		code = "";
+	};
+	const plain = (s) => {
+		if (s) {
+			flush();
+			out += escapeMarkdown(s);
+		}
+	};
+	for (const m of line.matchAll(SPECIAL)) {
+		const end = withClosingBrackets(line, m.index, m.index + m[0].length);
+		const isLink = m[1] && !REWRITTEN_ADDRESS.test(line.slice(m.index, end));
+		let start = m.index;
+		while (!isLink && start > at && line[start - 1] === "$") start--;
+		plain(line.slice(at, start));
+		const found = line.slice(start, end);
+		if (isLink) {
+			flush();
+			out += "<" + found + ">";
+		} else code += found;
+		at = end;
+	}
+	plain(line.slice(at));
+	flush();
+	return out.replace(/^[-+>]/, "\\$&").replace(/^(\d{1,9})([.)])(?= |$)/, "$1\\$2");
+}
+/** The report as Markdown, its findings grouped by severity, labelled in the UI language. */
+function reportMarkdown(report, screens) {
+	const images = imagesOf(report, screens);
+	const text = (s) => inline(withoutImagePaths(s || "", images));
+	const list = (items) => (items || []).map(text).filter(Boolean);
+	const bullets = (items) => items.map((i) => "- " + i).join("\n");
+	const isFlow = screens.length > 1;
+	const steps = (f) => {
+		if (!isFlow) return "";
+		if (isFlowFinding(f)) {
+			const range = stepList(f);
+			return range && t("findingRow.steps_range", { range });
+		}
+		const on = screens.find((s) => s.step === stepOf(f));
+		return on ? t("designCritiquePage.step_n", { n: fmtNumber(on.step) }) + " · " + (text(on.label) || t("utils.screen_fallback")) : "";
+	};
+	const field = (label, value) => value && "**" + label + ":** " + value;
+	const finding = (f) => {
+		const fields = [
+			steps(f),
+			field(t("findingRow.where"), text(f.location)),
+			field(t("findingRow.what_i_saw"), text(f.evidence)),
+			field(/accessib/i.test(f.category || "") ? t("findingRow.fix") : t("findingRow.suggestion"), text(f.fix)),
+			field(t("findingRow.based_on"), text((f.rules || []).filter((r) => r.trim()).join("; ")))
+		].filter(Boolean);
+		return ["### " + (text(f.title) || t("findingRow.finding")), bullets(fields)];
+	};
+	const keep = list(report.keep);
+	const couldNotSee = list(report.couldNotSee);
+	const findings = (report.findings || []).slice().sort(bySev);
+	return [
+		"# " + t("designCritiquePage.design_critique"),
+		text(report.overallRead),
+		text(report.health),
+		...keep.length ? ["## " + t("designCritiquePage.what_s_working"), bullets(keep)] : [],
+		...Object.values(SEV).flatMap((sev) => {
+			const mine = findings.filter((f) => sevOf(f.severity) === sev);
+			return mine.length ? ["## " + sev.label, ...mine.flatMap(finding)] : [];
+		}),
+		...couldNotSee.length ? ["## " + t("designCritiquePage.couldn_t_see"), bullets(couldNotSee)] : []
+	].filter(Boolean).join("\n\n") + "\n";
+}
+/**
+* The report as JSON, built field by field. `normalizeReport` keeps keys it does
+* not know, so copying the object would put whatever the model added, paths
+* included, into the file.
+*/
+function reportJson(report, screens) {
+	const images = imagesOf(report, screens);
+	const text = (s) => typeof s === "string" ? withoutImagePaths(s, images) : void 0;
+	const list = (items) => (items || []).map((i) => withoutImagePaths(i, images));
+	const number = (n) => typeof n === "number" ? n : void 0;
+	const severities = Object.keys(SEV);
+	const out = {
+		overallRead: text(report.overallRead),
+		health: text(report.health),
+		tally: Object.fromEntries(severities.map((k) => [k, number(report.tally?.[k])])),
+		screens: (report.screens || []).map((s) => ({
+			step: number(s.step),
+			label: text(s.label)
+		})),
+		findings: (report.findings || []).map((f) => ({
+			severity: severities.find((k) => SEV[k] === sevOf(f.severity)),
+			title: withoutImagePaths(f.title, images),
+			category: text(f.category),
+			scope: f.scope === "flow" || f.scope === "screen" ? f.scope : void 0,
+			steps: f.steps || [],
+			location: text(f.location),
+			evidence: text(f.evidence),
+			fix: text(f.fix),
+			rules: list(f.rules),
+			box: f.box && typeof f.box.x === "number" && typeof f.box.y === "number" ? {
+				x: f.box.x,
+				y: f.box.y,
+				w: number(f.box.w),
+				h: number(f.box.h)
+			} : null
+		})),
+		keep: list(report.keep),
+		couldNotSee: list(report.couldNotSee)
+	};
+	return JSON.stringify(out, null, 2) + "\n";
+}
+/** `design-critique-2026-12-16`: the day of the critique where the person is.
+*  `toISOString` would already name the next day on an evening in Brazil. */
+function exportFileName(ts) {
+	const d = new Date(ts);
+	const two = (n) => String(n).padStart(2, "0");
+	return "design-critique-" + [
+		d.getFullYear(),
+		two(d.getMonth() + 1),
+		two(d.getDate())
+	].join("-");
+}
+/** Hand `text` to the browser as a file download. */
+function downloadText(name, mime, text) {
+	const url = URL.createObjectURL(new Blob([text], { type: mime + ";charset=utf-8" }));
+	const a = document.createElement("a");
+	a.href = url;
+	a.download = name;
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(url), 1e4);
+}
 // src/fileTokens.ts
 /**
 * `mdImageDest`, copied from the dashboard's `utils/fileTokens.ts`: a stored
@@ -6988,7 +7326,7 @@ function DesignCritiquePage() {
 		if (m) setErrRaw("");
 	};
 	const [dragging, setDragging] = useState(false);
-	const [menuOpen, setMenuOpen] = useState(false);
+	const [openMenu, setOpenMenu] = useState(null);
 	const [zoom, setZoom] = useState(false);
 	const [active, setActive] = useState(null);
 	const [open, setOpen] = useState(() => /* @__PURE__ */ new Set([0]));
@@ -7004,6 +7342,8 @@ function DesignCritiquePage() {
 	const rootRef = useRef(null);
 	const historyBtnRef = useRef(null);
 	const historyMenuRef = useRef(null);
+	const exportBtnRef = useRef(null);
+	const exportMenuRef = useRef(null);
 	const rowRefs = useRef({});
 	const startedAtRef = useRef(0);
 	const aliveRef = useRef(true);
@@ -7069,21 +7409,23 @@ function DesignCritiquePage() {
 		window.addEventListener("keydown", k);
 		return () => window.removeEventListener("keydown", k);
 	}, [zoom]);
+	const menuRef = openMenu === "export" ? exportMenuRef : historyMenuRef;
+	const menuBtnRef = openMenu === "export" ? exportBtnRef : historyBtnRef;
 	useMenuKeyboard({
-		enabled: menuOpen,
-		containerRef: historyMenuRef
+		enabled: !!openMenu,
+		containerRef: menuRef
 	});
 	useEffect(() => {
-		if (!menuOpen) return;
+		if (!openMenu) return;
 		const onKey = (e) => {
 			if (e.key !== "Escape") return;
-			setMenuOpen(false);
-			historyBtnRef.current?.focus();
+			setOpenMenu(null);
+			menuBtnRef.current?.focus();
 		};
 		const onDown = (e) => {
 			const t = e.target;
-			if (historyMenuRef.current?.contains(t) || historyBtnRef.current?.contains(t)) return;
-			setMenuOpen(false);
+			if (menuRef.current?.contains(t) || menuBtnRef.current?.contains(t)) return;
+			setOpenMenu(null);
 		};
 		window.addEventListener("keydown", onKey);
 		document.addEventListener("pointerdown", onDown);
@@ -7091,7 +7433,11 @@ function DesignCritiquePage() {
 			window.removeEventListener("keydown", onKey);
 			document.removeEventListener("pointerdown", onDown);
 		};
-	}, [menuOpen]);
+	}, [
+		openMenu,
+		menuRef,
+		menuBtnRef
+	]);
 	const pickFromHistory = (e) => {
 		selectCritique(e);
 		historyBtnRef.current?.focus();
@@ -7185,7 +7531,8 @@ function DesignCritiquePage() {
 		setCurrent({
 			report,
 			screens: screens || [],
-			entryId: entry ? entry.id : null
+			entryId: entry ? entry.id : null,
+			ts: entry?.ts
 		});
 		const saved = (entry && Array.isArray(entry.asks) ? entry.asks : []).map((a) => a.turns ? a : {
 			id: a.id,
@@ -7340,7 +7687,7 @@ function DesignCritiquePage() {
 		setHint("");
 		setBlocked(null);
 		setShowAuth(false);
-		setMenuOpen(false);
+		setOpenMenu(null);
 		startClock();
 		setWriting(false);
 		setPendingKind(null);
@@ -7429,7 +7776,7 @@ function DesignCritiquePage() {
 		setHint("");
 		setBlocked(null);
 		setShowAuth(false);
-		setMenuOpen(false);
+		setOpenMenu(null);
 		startClock();
 		setWriting(false);
 		setPendingKind(det.kind);
@@ -8026,7 +8373,7 @@ function DesignCritiquePage() {
 		}
 		setPhase("new");
 		setCurrent(null);
-		setMenuOpen(false);
+		setOpenMenu(null);
 		setErr("");
 		setHint("");
 		setBlocked(null);
@@ -8037,12 +8384,12 @@ function DesignCritiquePage() {
 		setPendingKind(null);
 	};
 	const openExample = () => {
-		setMenuOpen(false);
+		setOpenMenu(null);
 		showReport(SAMPLE_REPORT, SAMPLE_SCREENS);
 	};
 	/** Re-attach the view to a run that is still going. */
 	const watchRun = (e) => {
-		setMenuOpen(false);
+		setOpenMenu(null);
 		activeSlotRef.current = e.slotKey;
 		setSlot(e.slotKey);
 		setCurrent({
@@ -8070,13 +8417,21 @@ function DesignCritiquePage() {
 			return;
 		}
 		if (!e.report) return;
-		setMenuOpen(false);
+		setOpenMenu(null);
 		const scr = e.screens && e.screens.length ? e.screens : e.thumbUrl ? [{
 			step: 1,
 			label: "Screen 1",
 			url: e.thumbUrl
 		}] : [];
 		showReport(e.report, scr, e);
+	};
+	const exportAs = (format) => {
+		setOpenMenu(null);
+		exportBtnRef.current?.focus();
+		if (!report) return;
+		const name = exportFileName(current?.ts || Date.now()) + "." + format;
+		if (format === "md") downloadText(name, "text/markdown", reportMarkdown(report, screens));
+		else downloadText(name, "application/json", reportJson(report, screens));
 	};
 	const toggle = (i) => setOpen((prev) => {
 		const n = new Set(prev);
@@ -8113,10 +8468,7 @@ function DesignCritiquePage() {
 		return n;
 	});
 	const useFlow = (f) => setPicked((f.screenIds || []).filter((id) => scope ? scope.screens.some((s) => s.id === id) : false));
-	const bySev = (a, b) => sevOf(a.severity).rank - sevOf(b.severity).rank;
 	const all = report && Array.isArray(report.findings) ? report.findings : [];
-	const stepOf = (f) => Array.isArray(f.steps) && f.steps.length ? f.steps[0] : 1;
-	const isFlowFinding = (f) => f.scope === "flow" || Array.isArray(f.steps) && f.steps.length > 1;
 	const flowFindings = isFlow ? all.filter(isFlowFinding).sort(bySev) : [];
 	const screenFindings = all.filter((f) => !isFlow || !isFlowFinding(f)).sort(bySev);
 	const idxOf = /* @__PURE__ */ new Map();
@@ -8257,67 +8609,97 @@ function DesignCritiquePage() {
 					title: justFinished.read,
 					children: [/* @__PURE__ */ jsx(Check, { size: 12 }), t("designCritiquePage.critique_ready")]
 				}) : null,
-				phase !== "new" && critiques.length ? /* @__PURE__ */ jsxs("div", {
-					style: { position: "relative" },
-					children: [/* @__PURE__ */ jsxs("button", {
-						ref: historyBtnRef,
-						style: S.railBtn,
-						onClick: () => setMenuOpen((o) => !o),
-						title: t("designCritiquePage.switch_critique"),
-						"aria-expanded": menuOpen,
-						"aria-haspopup": "menu",
-						"aria-controls": "dc-history-menu",
-						children: [t("designCritiquePage.history_count", { n: fmtNumber(critiques.length) }), /* @__PURE__ */ jsx(ChevronDown, { size: 12 })]
-					}), menuOpen ? /* @__PURE__ */ jsx("div", {
-						style: S.menu,
-						id: "dc-history-menu",
-						role: "menu",
-						ref: historyMenuRef,
-						tabIndex: -1,
-						"aria-label": t("designCritiquePage.switch_critique"),
-						children: critiques.map((e) => /* @__PURE__ */ jsxs("div", {
-							role: "menuitem",
-							tabIndex: 0,
-							style: S.menuItem,
-							onClick: () => pickFromHistory(e),
-							onKeyDown: (ev) => {
-								if (ev.key === "Enter" || ev.key === " ") {
-									ev.preventDefault();
-									pickFromHistory(e);
-								}
-							},
-							title: e.pending ? t("designCritiquePage.a_critique_is_still_running_click_to_watch_it") : void 0,
-							"aria-busy": e.pending || void 0,
-							children: [
-								e.thumbUrl ? /* @__PURE__ */ jsx("img", {
-									src: e.thumbUrl,
-									style: S.menuThumb,
-									alt: ""
-								}) : null,
-								/* @__PURE__ */ jsxs("div", {
+				phase === "report" && report ? /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsxs("button", {
+					ref: exportBtnRef,
+					style: S.railBtn,
+					onClick: () => setOpenMenu((m) => m === "export" ? null : "export"),
+					title: t("designCritiquePage.export_this_critique"),
+					"aria-expanded": openMenu === "export",
+					"aria-haspopup": "menu",
+					"aria-controls": "dc-export-menu",
+					children: [t("designCritiquePage.export"), /* @__PURE__ */ jsx(ChevronDown, { size: 12 })]
+				}), openMenu === "export" ? /* @__PURE__ */ jsx("div", {
+					style: S.menu,
+					id: "dc-export-menu",
+					role: "menu",
+					ref: exportMenuRef,
+					tabIndex: -1,
+					"aria-label": t("designCritiquePage.export_this_critique"),
+					children: ["md", "json"].map((format) => /* @__PURE__ */ jsx("div", {
+						role: "menuitem",
+						tabIndex: 0,
+						style: S.menuItem,
+						onClick: () => exportAs(format),
+						onKeyDown: (ev) => {
+							if (ev.key === "Enter" || ev.key === " ") {
+								ev.preventDefault();
+								exportAs(format);
+							}
+						},
+						children: /* @__PURE__ */ jsx("span", {
+							style: S.menuRead,
+							children: format === "md" ? t("designCritiquePage.export_markdown") : t("designCritiquePage.export_json")
+						})
+					}, format))
+				}) : null] }) : null,
+				phase !== "new" && critiques.length ? /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsxs("button", {
+					ref: historyBtnRef,
+					style: S.railBtn,
+					onClick: () => setOpenMenu((m) => m === "history" ? null : "history"),
+					title: t("designCritiquePage.switch_critique"),
+					"aria-expanded": openMenu === "history",
+					"aria-haspopup": "menu",
+					"aria-controls": "dc-history-menu",
+					children: [t("designCritiquePage.history_count", { n: fmtNumber(critiques.length) }), /* @__PURE__ */ jsx(ChevronDown, { size: 12 })]
+				}), openMenu === "history" ? /* @__PURE__ */ jsx("div", {
+					style: S.menu,
+					id: "dc-history-menu",
+					role: "menu",
+					ref: historyMenuRef,
+					tabIndex: -1,
+					"aria-label": t("designCritiquePage.switch_critique"),
+					children: critiques.map((e) => /* @__PURE__ */ jsxs("div", {
+						role: "menuitem",
+						tabIndex: 0,
+						style: S.menuItem,
+						onClick: () => pickFromHistory(e),
+						onKeyDown: (ev) => {
+							if (ev.key === "Enter" || ev.key === " ") {
+								ev.preventDefault();
+								pickFromHistory(e);
+							}
+						},
+						title: e.pending ? t("designCritiquePage.a_critique_is_still_running_click_to_watch_it") : void 0,
+						"aria-busy": e.pending || void 0,
+						children: [
+							e.thumbUrl ? /* @__PURE__ */ jsx("img", {
+								src: e.thumbUrl,
+								style: S.menuThumb,
+								alt: ""
+							}) : null,
+							/* @__PURE__ */ jsxs("div", {
+								style: {
+									flex: 1,
+									minWidth: 0
+								},
+								children: [/* @__PURE__ */ jsx("div", {
 									style: {
-										flex: 1,
-										minWidth: 0
+										...S.menuRead,
+										...e.pending ? S.pendingRead : {}
 									},
-									children: [/* @__PURE__ */ jsx("div", {
-										style: {
-											...S.menuRead,
-											...e.pending ? S.pendingRead : {}
-										},
-										children: e.pending ? t("designCritiquePage.running") : e.read || t("designCritiquePage.critique_untitled")
-									}), /* @__PURE__ */ jsx("div", {
-										style: S.menuTime,
-										children: entryMeta(e)
-									})]
-								}),
-								e.pending ? /* @__PURE__ */ jsx(Spinner, {
-									size: 12,
-									reduceMotion
-								}) : null
-							]
-						}, e.id))
-					}) : null]
-				}) : null
+									children: e.pending ? t("designCritiquePage.running") : e.read || t("designCritiquePage.critique_untitled")
+								}), /* @__PURE__ */ jsx("div", {
+									style: S.menuTime,
+									children: entryMeta(e)
+								})]
+							}),
+							e.pending ? /* @__PURE__ */ jsx(Spinner, {
+								size: 12,
+								reduceMotion
+							}) : null
+						]
+					}, e.id))
+				}) : null] }) : null
 			]
 		})]
 	});
