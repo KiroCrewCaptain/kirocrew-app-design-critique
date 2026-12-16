@@ -16,6 +16,7 @@ import {
   loadHistory, saveHistory, beginPendingCritique, dropPendingCritique, loadJobs, saveJob, clearJob, loadSlots, saveSlots, trackSlot, untrackSlot,
   loadLive, markLive, unmarkLive,
 } from './utils'
+import { bySev, isFlowFinding, stepOf } from './exportReport'
 import { IMAGES_PROMPT, ASK_CONTEXT, ASK_PROMPT } from './prompts'
 import { useReduceMotion, useNarrow, useToasts } from './hooks'
 import FindingRow from './FindingRow'
@@ -1027,10 +1028,7 @@ export default function DesignCritiquePage() {
   const useFlow = (f: Flow) => setPicked((f.screenIds || []).filter(id => scope ? scope.screens.some(s => s.id === id) : false))
 
   // ── derived finding structures ────────────────────────────────────────────
-  const bySev = (a: Finding, b: Finding) => sevOf(a.severity).rank - sevOf(b.severity).rank
   const all: Finding[] = report && Array.isArray(report.findings) ? report.findings : []
-  const stepOf = (f: Finding) => (Array.isArray(f.steps) && f.steps.length ? f.steps[0] : 1)
-  const isFlowFinding = (f: Finding) => f.scope === 'flow' || (Array.isArray(f.steps) && f.steps.length > 1)
   const flowFindings = isFlow ? all.filter(isFlowFinding).sort(bySev) : []
   const screenFindings = all.filter(f => !isFlow || !isFlowFinding(f)).sort(bySev)
 

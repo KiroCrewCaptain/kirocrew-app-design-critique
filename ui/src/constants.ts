@@ -66,7 +66,8 @@ export const SEV: Record<SeverityKey, SevInfo> = {
   minor:       { get label() { return i18nT('constants.sev_minor') },       rank: 2, color: '#e2c541', icon: Wrench },
   cosmetic:    { get label() { return i18nT('constants.sev_cosmetic') },    rank: 3, color: 'var(--muted, #8a8f98)', icon: Sparkle },
 }
-export const sevOf = (s: string | undefined): SevInfo => SEV[(s as SeverityKey)] || SEV.cosmetic
+export const sevOf = (s: string | undefined): SevInfo =>
+  (Object.prototype.hasOwnProperty.call(SEV, String(s)) ? SEV[s as SeverityKey] : SEV.cosmetic)
 
 /**
  * The target kind, in ENGLISH. **Do not localise this table.**

@@ -3319,7 +3319,7 @@ var SEV = {
 		icon: Sparkle
 	}
 };
-var sevOf = (s) => SEV[s] || SEV.cosmetic;
+var sevOf = (s) => Object.prototype.hasOwnProperty.call(SEV, String(s)) ? SEV[s] : SEV.cosmetic;
 /**
 * The same four kinds as catalog keys, for the places the kind is SHOWN rather
 * than sent to the model. Split from `KIND_LABEL` rather than replacing it
@@ -5865,6 +5865,30 @@ var unmarkLive = (k) => {
 	if (!k) return;
 	writeLive(readLive().filter((r) => r.k !== k));
 };
+// src/exportReport.ts
+/**
+* The report as a file: Markdown to paste into a pull request or a ticket, and
+* JSON for another tool. Both are pure functions over the report on screen, with
+* no model call, so the file says what the page says.
+*
+* The ordering and step rules live here and the page imports them, so the screen
+* and the file cannot drift apart.
+*/
+var bySev = (a, b) => sevOf(a.severity).rank - sevOf(b.severity).rank;
+var stepOf = (f) => Array.isArray(f.steps) && f.steps.length ? f.steps[0] : 1;
+var isFlowFinding = (f) => f.scope === "flow" || Array.isArray(f.steps) && f.steps.length > 1;
+/** An address, without the punctuation that ends the sentence around it. It stops
+*  at a character reference (`&amp;`), which is decoded even inside `<…>`. */
+var URL_BODY = "(?:(?!&#?\\w+;)[^\\s<>`])*(?!&#?\\w+;)[^\\s<>`.,;:!?'\")\\]}*_~]";
+new RegExp("(https?://" + URL_BODY + ")|(" + [
+	"(?:www\\.|ftp://)" + URL_BODY,
+	"(?<![a-z0-9])@[a-z0-9][\\w/@#-]*",
+	"(?<=\\w)@[0-9a-f]{7}[\\w/@#-]*",
+	"#\\d[\\w/@#-]*",
+	"\\bGH-\\d[\\w/@#-]*",
+	":(?:(?=[\\d_+-]*[a-z])[\\w+-]+|[+-]1|100|1234):",
+	"\\$(?=\\S)(?=[^$]+\\$(?!\\d))[^\\s`]*"
+].join("|") + ")", "gi");
 // src/fileTokens.ts
 /**
 * `mdImageDest`, copied from the dashboard's `utils/fileTokens.ts`: a stored
@@ -8113,10 +8137,7 @@ function DesignCritiquePage() {
 		return n;
 	});
 	const useFlow = (f) => setPicked((f.screenIds || []).filter((id) => scope ? scope.screens.some((s) => s.id === id) : false));
-	const bySev = (a, b) => sevOf(a.severity).rank - sevOf(b.severity).rank;
 	const all = report && Array.isArray(report.findings) ? report.findings : [];
-	const stepOf = (f) => Array.isArray(f.steps) && f.steps.length ? f.steps[0] : 1;
-	const isFlowFinding = (f) => f.scope === "flow" || Array.isArray(f.steps) && f.steps.length > 1;
 	const flowFindings = isFlow ? all.filter(isFlowFinding).sort(bySev) : [];
 	const screenFindings = all.filter((f) => !isFlow || !isFlowFinding(f)).sort(bySev);
 	const idxOf = /* @__PURE__ */ new Map();
