@@ -239,3 +239,24 @@ export function reportJson(report: Report, screens: Screen[]): string {
   }
   return JSON.stringify(out, null, 2) + '\n'
 }
+
+// ── the download ────────────────────────────────────────────────────────────
+
+/** `design-critique-2026-12-16`: the day of the critique where the person is.
+ *  `toISOString` would already name the next day on an evening in Brazil. */
+export function exportFileName(ts: number): string {
+  const d = new Date(ts)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return 'design-critique-' + [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate())].join('-')
+}
+
+/** Hand `text` to the browser as a file download. */
+export function downloadText(name: string, mime: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: mime + ';charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  // Not at once: the browser may still be reading the url when click() returns.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
