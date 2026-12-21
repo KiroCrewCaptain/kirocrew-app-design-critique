@@ -151,6 +151,9 @@ giving it anything of your own.
 5. **Ask about anything.** Select words in the report, choose **Ask about this**,
    and type a question. Choose **New** to start another critique; **History**
    reopens earlier ones.
+6. **Take the report with you.** Choose **Export**, between **New** and
+   **History**, then **Download as Markdown** for a file to paste into a pull
+   request or a ticket, or **Download as JSON** for one another tool can read.
 
 ## Settings & data
 
@@ -165,6 +168,13 @@ giving it anything of your own.
 - **Your critique history** (the reports and your questions) is kept in this
   browser, not on the server, and the critique chats are hidden from your chat
   list.
+- **Exported files** hold the report on screen: the overall read, what is working,
+  the findings and what could not be seen. The pictures and your questions are not
+  in them, and a picture's location on your computer is replaced by the name of its
+  screen. The Markdown uses the same labels as the page, in your language; the
+  findings stay as the critic wrote them. A finding's category, such as
+  *Accessibility*, is only in the JSON. Your browser makes the file, so nothing
+  more is sent to the AI model.
 - **What leaves your computer:** the screenshots and the critique prompt go to the
   same AI model as the rest of your Kiro Crew. When you give it a repository or a
   site, it fetches that repository or page itself; addresses inside your own

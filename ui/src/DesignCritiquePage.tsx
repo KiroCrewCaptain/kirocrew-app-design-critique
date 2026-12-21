@@ -16,6 +16,7 @@ import {
   loadHistory, saveHistory, beginPendingCritique, dropPendingCritique, loadJobs, saveJob, clearJob, loadSlots, saveSlots, trackSlot, untrackSlot,
   loadLive, markLive, unmarkLive,
 } from './utils'
+import { bySev, downloadText, exportFileName, isFlowFinding, reportJson, reportMarkdown, stepOf } from './exportReport'
 import { IMAGES_PROMPT, ASK_CONTEXT, ASK_PROMPT } from './prompts'
 import { useReduceMotion, useNarrow, useToasts } from './hooks'
 import FindingRow from './FindingRow'
@@ -89,7 +90,7 @@ export default function DesignCritiquePage() {
   const [askDraft, setAskDraft] = useState('')
   const [blocked, setBlocked] = useState<Blocked | null>(null)
   const [showAuth, setShowAuth] = useState(false)
-  const [current, setCurrent] = useState<{ report: Report | null; screens: Screen[]; entryId?: number | null } | null>(null)
+  const [current, setCurrent] = useState<{ report: Report | null; screens: Screen[]; entryId?: number | null; ts?: number } | null>(null)
   const [critiques, setCritiques] = useState<HistoryEntry[]>(loadHistory)
   // Two composer messages, kept apart on purpose: `err` is a failure (a caught
   // exception, a run that did not finish) and renders through ErrorNotice;
@@ -102,7 +103,9 @@ export default function DesignCritiquePage() {
   const setErr = (m: string) => { setErrRaw(m); if (m) setHintRaw('') }
   const setHint = (m: string) => { setHintRaw(m); if (m) setErrRaw('') }
   const [dragging, setDragging] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
+  // One value for both rail menus, so they cannot be open together: the keyboard
+  // hook listens on the whole document and would drive both.
+  const [openMenu, setOpenMenu] = useState<'history' | 'export' | null>(null)
   const [zoom, setZoom] = useState(false)
   const [active, setActive] = useState<number | null>(null)
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]))
@@ -120,6 +123,8 @@ export default function DesignCritiquePage() {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const historyBtnRef = useRef<HTMLButtonElement | null>(null)
   const historyMenuRef = useRef<HTMLDivElement | null>(null)
+  const exportBtnRef = useRef<HTMLButtonElement | null>(null)
+  const exportMenuRef = useRef<HTMLDivElement | null>(null)
   const rowRefs = useRef<Record<number, HTMLDivElement | null>>({})
   const startedAtRef = useRef(0)
   const aliveRef = useRef(true)
@@ -189,22 +194,24 @@ export default function DesignCritiquePage() {
     return () => window.removeEventListener('keydown', k)
   }, [zoom])
 
-  // The History menu runs on the shared menu contract (focus enters on open,
-  // arrows/Home/End move, Tab stays inside). Dismissal is this host's: Escape
+  // The History and Export menus run on the shared menu contract (focus enters on
+  // open, arrows/Home/End move, Tab stays inside). Dismissal is this host's: Escape
   // closes and returns focus to the button; a pointer-down outside closes and
   // leaves focus where the click put it (the SlotPopover/MenuBtn posture).
-  useMenuKeyboard({ enabled: menuOpen, containerRef: historyMenuRef })
+  const menuRef = openMenu === 'export' ? exportMenuRef : historyMenuRef
+  const menuBtnRef = openMenu === 'export' ? exportBtnRef : historyBtnRef
+  useMenuKeyboard({ enabled: !!openMenu, containerRef: menuRef })
   useEffect(() => {
-    if (!menuOpen) return
+    if (!openMenu) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      setMenuOpen(false)
-      historyBtnRef.current?.focus()
+      setOpenMenu(null)
+      menuBtnRef.current?.focus()
     }
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node
-      if (historyMenuRef.current?.contains(t) || historyBtnRef.current?.contains(t)) return
-      setMenuOpen(false)
+      if (menuRef.current?.contains(t) || menuBtnRef.current?.contains(t)) return
+      setOpenMenu(null)
     }
     window.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', onDown)
@@ -212,7 +219,7 @@ export default function DesignCritiquePage() {
       window.removeEventListener('keydown', onKey)
       document.removeEventListener('pointerdown', onDown)
     }
-  }, [menuOpen])
+  }, [openMenu, menuRef, menuBtnRef])
 
   // Picking a critique closes the menu under the focused item, so focus goes
   // back to the button instead of falling to <body>.
@@ -316,7 +323,7 @@ export default function DesignCritiquePage() {
     // written to dc-history-v1 before this guard existed can still hold a
     // wrong-shaped field, and reopening one would otherwise crash on every visit.
     const report = normalizeReport(raw) || raw
-    setCurrent({ report, screens: screens || [], entryId: entry ? entry.id : null })
+    setCurrent({ report, screens: screens || [], entryId: entry ? entry.id : null, ts: entry?.ts })
     const saved = (entry && Array.isArray(entry.asks) ? entry.asks : []).map(
       (a: Ask & { q?: string; a?: string; failed?: boolean }) =>
         a.turns ? a : { id: a.id, quote: a.quote, turns: [{ t: 0, q: a.q || '', a: a.a || '', pending: false, failed: !!a.failed }] })
@@ -435,7 +442,7 @@ export default function DesignCritiquePage() {
     if (!files.length) { setHint(i18nT('designCritiquePage.those_weren_t_image_files')); setPhase('error'); return }
     if (files.length > 20) { setHint(i18nT('designCritiquePage.that_s_more_than_20_screens_send_fewer')); setPhase('error'); return }
     const seq = ++runSeqRef.current
-    setErr(''); setHint(''); setBlocked(null); setShowAuth(false); setMenuOpen(false); startClock(); setWriting(false); setPendingKind(null); setPhase('uploading')
+    setErr(''); setHint(''); setBlocked(null); setShowAuth(false); setOpenMenu(null); startClock(); setWriting(false); setPendingKind(null); setPhase('uploading')
     try {
       const { paths } = await designCritiqueApi.uploadFiles(files)
       if (!paths || !paths.length) throw new Error(i18nT('designCritiquePage.no_file_paths_returned'))
@@ -504,7 +511,7 @@ export default function DesignCritiquePage() {
     }
     const seq = ++runSeqRef.current
     const jobKey = 'ref-' + Date.now()
-    setErr(''); setHint(''); setBlocked(null); setShowAuth(false); setMenuOpen(false); startClock(); setWriting(false); setPendingKind(det.kind)
+    setErr(''); setHint(''); setBlocked(null); setShowAuth(false); setOpenMenu(null); startClock(); setWriting(false); setPendingKind(det.kind)
     setCurrent({ report: null, screens: [] }); setScreenIdx(0); setScope(null); setPicked([])
     setRefHandle(''); setRefTarget({ kind: det.kind, value: det.value })
     setSlot(jobKey)
@@ -977,13 +984,13 @@ export default function DesignCritiquePage() {
       endRun(slot)
     }
     if (!running) { setSlot(''); setScope(null); setPicked([]); setRefBrief('') }
-    setPhase('new'); setCurrent(null); setMenuOpen(false); setErr(''); setHint(''); setBlocked(null); setRefText('')
+    setPhase('new'); setCurrent(null); setOpenMenu(null); setErr(''); setHint(''); setBlocked(null); setRefText('')
     startedAtRef.current = 0; setElapsed(0); setWriting(false); setPendingKind(null)
   }
-  const openExample = () => { setMenuOpen(false); showReport(SAMPLE_REPORT, SAMPLE_SCREENS) }
+  const openExample = () => { setOpenMenu(null); showReport(SAMPLE_REPORT, SAMPLE_SCREENS) }
   /** Re-attach the view to a run that is still going. */
   const watchRun = (e: HistoryEntry) => {
-    setMenuOpen(false)
+    setOpenMenu(null)
     activeSlotRef.current = e.slotKey
     setSlot(e.slotKey)
     setCurrent({ report: null, screens: e.screens || [] })
@@ -1000,9 +1007,18 @@ export default function DesignCritiquePage() {
   const selectCritique = (e: HistoryEntry) => {
     if (e.pending) { watchRun(e); return }
     if (!e.report) return
-    setMenuOpen(false)
+    setOpenMenu(null)
     const scr = e.screens && e.screens.length ? e.screens : (e.thumbUrl ? [{ step: 1, label: 'Screen 1', url: e.thumbUrl }] : [])
     showReport(e.report, scr, e)
+  }
+  const exportAs = (format: 'md' | 'json') => {
+    setOpenMenu(null)
+    exportBtnRef.current?.focus()
+    if (!report) return
+    // The example has no history entry, so no date of its own.
+    const name = exportFileName(current?.ts || Date.now()) + '.' + format
+    if (format === 'md') downloadText(name, 'text/markdown', reportMarkdown(report, screens))
+    else downloadText(name, 'application/json', reportJson(report, screens))
   }
   const toggle = (i: number) => setOpen(prev => {
     const n = new Set(prev)
@@ -1027,10 +1043,7 @@ export default function DesignCritiquePage() {
   const useFlow = (f: Flow) => setPicked((f.screenIds || []).filter(id => scope ? scope.screens.some(s => s.id === id) : false))
 
   // ── derived finding structures ────────────────────────────────────────────
-  const bySev = (a: Finding, b: Finding) => sevOf(a.severity).rank - sevOf(b.severity).rank
   const all: Finding[] = report && Array.isArray(report.findings) ? report.findings : []
-  const stepOf = (f: Finding) => (Array.isArray(f.steps) && f.steps.length ? f.steps[0] : 1)
-  const isFlowFinding = (f: Finding) => f.scope === 'flow' || (Array.isArray(f.steps) && f.steps.length > 1)
   const flowFindings = isFlow ? all.filter(isFlowFinding).sort(bySev) : []
   const screenFindings = all.filter(f => !isFlow || !isFlowFinding(f)).sort(bySev)
 
@@ -1114,13 +1127,37 @@ export default function DesignCritiquePage() {
         {phase !== 'new' ? <button style={S.railBtn} onClick={newCritique} title={i18nT('designCritiquePage.start_a_new_critique_anything_already_running_ke')}><Plus size={13} />{i18nT('designCritiquePage.new')}</button> : null}
         {busy ? <button style={S.runChip} onClick={() => { setJustFinished(null); setPhase(pendingKind && !screens.length ? 'scanning' : 'analyzing') }} title={i18nT('designCritiquePage.a_critique_is_still_running_click_to_watch_it')}><Spinner size={12} reduceMotion={reduceMotion} />{i18nT('designCritiquePage.running')}</button> : null}
         {(!busy && justFinished) ? <button style={{ ...S.runChip, ...S.readyChip }} onClick={() => { const h = loadHistory(); const mine = h.find(e => e.slotKey === justFinished.slotKey); if (mine) showReport(justFinished.report, justFinished.screens, mine); setJustFinished(null) }} title={justFinished.read}><Check size={12} />{i18nT('designCritiquePage.critique_ready')}</button> : null}
-        {(phase !== 'new' && critiques.length) ? (
-          <div style={{ position: 'relative' }}>
+        {(phase === 'report' && report) ? (
+          <>
             <button
-              ref={historyBtnRef} style={S.railBtn} onClick={() => setMenuOpen(o => !o)} title={i18nT('designCritiquePage.switch_critique')}
-              aria-expanded={menuOpen} aria-haspopup="menu" aria-controls="dc-history-menu"
+              ref={exportBtnRef} style={S.railBtn} onClick={() => setOpenMenu(m => (m === 'export' ? null : 'export'))} title={i18nT('designCritiquePage.export_this_critique')}
+              aria-expanded={openMenu === 'export'} aria-haspopup="menu" aria-controls="dc-export-menu"
+            >{i18nT('designCritiquePage.export')}<ChevronDown size={12} /></button>
+            {openMenu === 'export' ? (
+              <div
+                style={S.menu} id="dc-export-menu" role="menu" ref={exportMenuRef} tabIndex={-1}
+                aria-label={i18nT('designCritiquePage.export_this_critique')}
+              >
+                {(['md', 'json'] as const).map(format => (
+                  <div
+                    key={format} role="menuitem" tabIndex={0} style={S.menuItem}
+                    onClick={() => exportAs(format)}
+                    onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); exportAs(format) } }}
+                  >
+                    <span style={S.menuRead}>{format === 'md' ? i18nT('designCritiquePage.export_markdown') : i18nT('designCritiquePage.export_json')}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </>
+        ) : null}
+        {(phase !== 'new' && critiques.length) ? (
+          <>
+            <button
+              ref={historyBtnRef} style={S.railBtn} onClick={() => setOpenMenu(m => (m === 'history' ? null : 'history'))} title={i18nT('designCritiquePage.switch_critique')}
+              aria-expanded={openMenu === 'history'} aria-haspopup="menu" aria-controls="dc-history-menu"
             >{i18nT('designCritiquePage.history_count', { n: fmtNumber(critiques.length) })}<ChevronDown size={12} /></button>
-            {menuOpen ? (
+            {openMenu === 'history' ? (
               <div
                 style={S.menu} id="dc-history-menu" role="menu" ref={historyMenuRef} tabIndex={-1}
                 aria-label={i18nT('designCritiquePage.switch_critique')}
@@ -1144,7 +1181,7 @@ export default function DesignCritiquePage() {
                 ))}
               </div>
             ) : null}
-          </div>
+          </>
         ) : null}
       </div>
     </div>
