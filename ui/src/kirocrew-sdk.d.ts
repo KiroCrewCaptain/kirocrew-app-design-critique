@@ -34,9 +34,15 @@ declare module '@kirocrew/app-sdk' {
     >
   }
 
+  export interface ChatLaunchOptions {
+    message?: string
+    autoSend?: boolean
+  }
+
   export type RelativeStyle = 'long' | 'short' | 'narrow'
 
   export function useAppApi(): AppApi
+  export function useChatLauncher(): { openChat: (opts?: ChatLaunchOptions) => void }
   export function useImeGuard(): ImeGuard
   export function useLanguageGeneration(): number
   export function activeLocale(): string

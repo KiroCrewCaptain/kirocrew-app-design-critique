@@ -106,8 +106,14 @@
     "enlarge": "Agrandir",
     "export": "Exporter",
     "export_this_critique": "Exporter cette critique",
-    "export_markdown": "Télécharger en Markdown",
-    "export_json": "Télécharger en JSON",
+    "export_picked": "Exporter la sélection ({{n}}) en Markdown",
+    "export_markdown": "Exporter le rapport complet (Markdown)",
+    "export_json": "Exporter le rapport complet (JSON)",
+    "fix_these": "Corriger ceci",
+    "fix_these_count": "Corriger ceci ({{n}})",
+    "fix_these_hint": "Ouvre une nouvelle discussion avec les remarques choisies déjà écrites. Rien n’est envoyé tant que vous ne l’envoyez pas.",
+    "pick_findings_to_fix": "Choisissez des remarques à corriger dans une discussion",
+    "select_all": "Tout sélectionner",
     "full_size": "taille réelle",
     "full_size_view": "Affichage taille réelle",
     "history_count": "Historique ({{n}})",
@@ -189,7 +195,14 @@
     "what_i_saw": "Ce que j'ai vu",
     "where": "Où",
     "steps_range": "étapes {{range}}",
-    "flow_badge": "parcours"
+    "flow_badge": "parcours",
+    "pick_to_fix": "Choisir pour corriger : {{title}}"
+  },
+  "fixMessage": {
+    "intro": "Corrige ces remarques issues d’une critique de design.",
+    "code_at": "Le code se trouve ici : {{where}}",
+    "screens_at": "Les écrans se trouvent ici : {{where}}",
+    "ask_where": "Si tu ne sais pas où se trouve le code de ces écrans, demande-moi avant de modifier quoi que ce soit."
   },
   "manifest": {
     "description": "Une critique de design que tu peux lancer avant de solliciter un collègue. Donne-lui une capture d’écran, tout un parcours multi-écrans, un fichier Figma, un dépôt git ou une URL déjà servie, et il repère les écrans candidats, te laisse choisir ce qu’il doit examiner, puis rend son compte rendu comme le ferait un designer expérimenté : une lecture d’ensemble, ce qui fonctionne et ce qui mérite d’être resserré, chaque point rattaché à une heuristique nommée. Les parcours multi-écrans reçoivent en plus des conclusions transversales qu’un écran seul ne peut pas révéler — contrôles incohérents, progression absente, aucun retour possible, impasses. Il rend le code et Figma avant de les juger, donc il ne critique jamais un visuel qu’il n’a pas réellement vu, et il dit clairement quels écrans il n’a pas pu atteindre plutôt que de deviner.",

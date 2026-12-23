@@ -152,8 +152,17 @@ giving it anything of your own.
    and type a question. Choose **New** to start another critique; **History**
    reopens earlier ones.
 6. **Take the report with you.** Choose **Export**, between **New** and
-   **History**, then **Download as Markdown** for a file to paste into a pull
-   request or a ticket, or **Download as JSON** for one another tool can read.
+   **History**, then **Export full report (Markdown)** for a file to paste into a
+   pull request or a ticket, or **Export full report (JSON)** for one another tool
+   can read. With findings ticked, **Export selected** saves only those, as
+   Markdown.
+7. **Hand the fixes to a chat.** Tick the findings you want fixed, or tick
+   **Select all**, then choose **Fix these** at the bottom of the report. A new
+   chat opens with those findings already written, and with the folder, repository
+   or site the critique came from. Read the message, change what you like and send
+   it yourself. After a critique of screenshots the app does not know where the
+   code is, so add that to the message. The example has no checkboxes, because
+   there is nothing behind it to fix.
 
 ## Settings & data
 
@@ -165,11 +174,13 @@ giving it anything of your own.
   version 1.0.4 keep theirs in the uploads folder, where they were taken. Copies
   of repositories (`dc-clones/`) and trial pictures (`dc-probe-…`) are kept in the
   app's folder too and deleted after an hour.
-- **Your critique history** (the reports and your questions) is kept in this
-  browser, not on the server, and the critique chats are hidden from your chat
-  list.
+- **Your critique history** (the reports, your questions, and the folder,
+  repository or site each critique came from) is kept in this browser, not on the
+  server, and the critique chats are hidden from your chat list. A chat you open
+  with **Fix these** is an ordinary one, so it is in the list.
 - **Exported files** hold the report on screen: the overall read, what is working,
-  the findings and what could not be seen. The pictures and your questions are not
+  the findings and what could not be seen. **Export selected** holds the ticked
+  findings and nothing else. The pictures and your questions are not
   in them, and a picture's location on your computer is replaced by the name of its
   screen. The Markdown uses the same labels as the page, in your language; the
   findings stay as the critic wrote them. A finding's category, such as
@@ -181,7 +192,8 @@ giving it anything of your own.
   network are refused, except a site on this computer (`localhost`).
 - **What it never does:** it does not install a project's dependencies, run its
   scripts, start its dev server or change its files. It refuses folders that hold
-  credentials, such as `~/.ssh`.
+  credentials, such as `~/.ssh`. **Fix these** only writes a message in a new
+  chat; once you send it, that chat can change files, like any other.
 - **Who can use it:** only the person who set up this Kiro Crew can start a
   critique of a folder, a repository or a site.
 - **Turn it off:** **Apps → Library**, open the **⋯** menu on Design Critique,

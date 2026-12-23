@@ -112,6 +112,11 @@ export interface Ask {
   turns: AskTurn[]
 }
 
+export interface CritiqueSource {
+  kind: 'repo' | 'local' | 'url'
+  value: string
+}
+
 // One saved critique in History.
 export interface HistoryEntry {
   id: number
@@ -128,6 +133,7 @@ export interface HistoryEntry {
   report: Report | null
   asks?: Ask[]
   pending?: boolean
+  source?: CritiqueSource
 }
 
 // The single in-flight job persisted to localStorage so a run survives navigation.

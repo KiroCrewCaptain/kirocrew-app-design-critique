@@ -102,8 +102,14 @@
     "enlarge": "확대",
     "export": "내보내기",
     "export_this_critique": "이 비평 내보내기",
-    "export_markdown": "Markdown으로 다운로드",
-    "export_json": "JSON으로 다운로드",
+    "export_picked": "선택한 항목 ({{n}}) Markdown으로 내보내기",
+    "export_markdown": "전체 보고서 내보내기 (Markdown)",
+    "export_json": "전체 보고서 내보내기 (JSON)",
+    "fix_these": "이 항목 수정",
+    "fix_these_count": "이 항목 수정 ({{n}})",
+    "fix_these_hint": "선택한 지적이 미리 작성된 새 채팅을 엽니다. 직접 보내기 전에는 아무것도 전송되지 않습니다.",
+    "pick_findings_to_fix": "채팅에서 수정할 지적을 선택하세요",
+    "select_all": "모두 선택",
     "full_size": "실제 크기",
     "full_size_view": "실제 크기로 보기",
     "history_count": "기록 ({{n}})",
@@ -177,7 +183,14 @@
     "what_i_saw": "본 내용",
     "where": "위치",
     "steps_range": "{{range}}단계",
-    "flow_badge": "흐름"
+    "flow_badge": "흐름",
+    "pick_to_fix": "수정할 항목으로 선택: {{title}}"
+  },
+  "fixMessage": {
+    "intro": "디자인 비평에서 나온 다음 지적을 수정해 주세요.",
+    "code_at": "코드 위치: {{where}}",
+    "screens_at": "화면 위치: {{where}}",
+    "ask_where": "이 화면들의 코드가 어디에 있는지 모르면 무엇이든 변경하기 전에 저에게 물어보세요."
   },
   "manifest": {
     "use_case_1": "화면 하나 또는 전체 제품 흐름을 보이는 영역과 연결된 심각도순 휴리스틱 기반 결과로 검토합니다.",

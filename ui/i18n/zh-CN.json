@@ -102,8 +102,14 @@
     "enlarge": "放大",
     "export": "导出",
     "export_this_critique": "导出此评审",
-    "export_markdown": "下载为 Markdown",
-    "export_json": "下载为 JSON",
+    "export_picked": "导出所选（{{n}}）为 Markdown",
+    "export_markdown": "导出完整报告（Markdown）",
+    "export_json": "导出完整报告（JSON）",
+    "fix_these": "修复这些",
+    "fix_these_count": "修复这些 ({{n}})",
+    "fix_these_hint": "打开一个新聊天，所选问题已写好。在你发送之前，不会发出任何内容。",
+    "pick_findings_to_fix": "选择要在聊天中修复的问题",
+    "select_all": "全选",
     "full_size": "原始尺寸",
     "full_size_view": "查看原图",
     "history_count": "历史记录（{{n}}）",
@@ -177,7 +183,14 @@
     "what_i_saw": "我看到的",
     "where": "位置",
     "steps_range": "第 {{range}} 步",
-    "flow_badge": "流程"
+    "flow_badge": "流程",
+    "pick_to_fix": "选择以修复：{{title}}"
+  },
+  "fixMessage": {
+    "intro": "请修复设计评审中的这些问题。",
+    "code_at": "代码位置：{{where}}",
+    "screens_at": "界面位置：{{where}}",
+    "ask_where": "如果你不知道这些界面的代码在哪里，请在做任何更改之前先问我。"
   },
   "manifest": {
     "use_case_1": "根据可见区域，以严重程度和设计准则为依据，评审单个界面或完整产品流程。",

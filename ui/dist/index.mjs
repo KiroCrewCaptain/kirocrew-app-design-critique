@@ -1,6 +1,6 @@
-import { activeLocale, fmtRelative, useAppApi, useImeGuard, useLanguageGeneration } from "@kirocrew/app-sdk";
+import { activeLocale, fmtRelative, useAppApi, useChatLauncher, useImeGuard, useLanguageGeneration } from "@kirocrew/app-sdk";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, CornerDownLeft, GripVertical, Image, Loader2, Maximize2, PencilRuler, Plus, Sparkle, Trash2, Upload, Wrench, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, CornerDownLeft, GripVertical, Image, Loader2, Maximize2, MessageSquare, PencilRuler, Plus, Sparkle, Trash2, Upload, Wrench, X } from "lucide-react";
 import { Clickable, ErrorNotice } from "@kirocrew/app-sdk/ui";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 // src/appApi.ts
@@ -173,8 +173,14 @@ var CATALOGS = {
 			"enlarge": "বড় করুন",
 			"export": "এক্সপোর্ট",
 			"export_this_critique": "এই ক্রিটিক এক্সপোর্ট করুন",
-			"export_markdown": "Markdown হিসেবে ডাউনলোড করুন",
-			"export_json": "JSON হিসেবে ডাউনলোড করুন",
+			"export_picked": "নির্বাচিতগুলো ({{n}}) Markdown-এ এক্সপোর্ট করুন",
+			"export_markdown": "পুরো রিপোর্ট এক্সপোর্ট করুন (Markdown)",
+			"export_json": "পুরো রিপোর্ট এক্সপোর্ট করুন (JSON)",
+			"fix_these": "এগুলো ঠিক করুন",
+			"fix_these_count": "এগুলো ঠিক করুন ({{n}})",
+			"fix_these_hint": "বেছে নেওয়া মন্তব্যগুলো লেখা অবস্থায় একটি নতুন চ্যাট খোলে। আপনি না পাঠানো পর্যন্ত কিছুই পাঠানো হয় না।",
+			"pick_findings_to_fix": "চ্যাটে ঠিক করার জন্য মন্তব্য বেছে নিন",
+			"select_all": "সব বেছে নিন",
 			"full_size": "পূর্ণ আকার",
 			"full_size_view": "পূর্ণ আকারে দেখুন",
 			"history_count": "ইতিহাস ({{n}})",
@@ -252,7 +258,14 @@ var CATALOGS = {
 			"what_i_saw": "আমি যা দেখেছি",
 			"where": "কোথায়",
 			"steps_range": "ধাপ {{range}}",
-			"flow_badge": "ফ্লো"
+			"flow_badge": "ফ্লো",
+			"pick_to_fix": "ঠিক করার জন্য বেছে নিন: {{title}}"
+		},
+		fixMessage: {
+			"intro": "একটি ডিজাইন ক্রিটিকের এই মন্তব্যগুলো ঠিক করুন।",
+			"code_at": "কোডটি এখানে আছে: {{where}}",
+			"screens_at": "স্ক্রিনগুলো এখানে আছে: {{where}}",
+			"ask_where": "এই স্ক্রিনগুলোর কোড কোথায় আছে তা না জানলে, কিছু বদলানোর আগে আমাকে জিজ্ঞেস করুন।"
 		},
 		manifest: {
 			"description": "সহকর্মীকে জিজ্ঞেস করার আগেই চালিয়ে নেওয়ার মতো একটি ডিজাইন পর্যালোচনা। একটি স্ক্রিনশট, পুরো একটি বহু-স্ক্রিনের ফ্লো, একটি Figma ফাইল, একটি git রিপো, বা চালু আছে এমন একটি URL দাও — এটি সম্ভাব্য স্ক্রিনগুলো খুঁজে বের করে, কোনটা দেখা হবে তা তোমাকে বেছে নিতে দেয়, তারপর অভিজ্ঞ ডিজাইনারের মতোই জানায়: সামগ্রিক একটি পাঠ, কী কাজ করছে, আর কী কী আঁটসাঁট করা দরকার — প্রতিটির সঙ্গে একটি নামধারী হিউরিস্টিক জোড়া থাকে। বহু-স্ক্রিনের ফ্লোতে এমন আন্তঃ-স্ক্রিন ফলাফলও আসে যা একটি স্ক্রিন দেখে বোঝা যায় না — অসংগত কন্ট্রোল, অগ্রগতির খবর না থাকা, ফিরে যাওয়ার পথ না থাকা, মুখবন্ধ গলি। কোড আর Figma বিচার করার আগে সেগুলো রেন্ডার করে নেয়, তাই যা সত্যিই দেখেনি তার সমালোচনা কখনও করে না; আর কোন স্ক্রিনে পৌঁছাতে পারেনি তা অনুমান না করে স্পষ্ট করেই বলে দেয়।",
@@ -433,8 +446,14 @@ var CATALOGS = {
 			"enlarge": "Vergrößern",
 			"export": "Exportieren",
 			"export_this_critique": "Diese Kritik exportieren",
-			"export_markdown": "Als Markdown herunterladen",
-			"export_json": "Als JSON herunterladen",
+			"export_picked": "Ausgewählte ({{n}}) als Markdown exportieren",
+			"export_markdown": "Ganzen Bericht exportieren (Markdown)",
+			"export_json": "Ganzen Bericht exportieren (JSON)",
+			"fix_these": "Diese beheben",
+			"fix_these_count": "Diese beheben ({{n}})",
+			"fix_these_hint": "Öffnet einen neuen Chat, in dem die ausgewählten Befunde schon stehen. Es wird nichts gesendet, bis du es sendest.",
+			"pick_findings_to_fix": "Wähle Befunde aus, die ein Chat beheben soll",
+			"select_all": "Alle auswählen",
 			"full_size": "volle Größe",
 			"full_size_view": "Ansicht in voller Größe",
 			"history_count": "Verlauf ({{n}})",
@@ -512,7 +531,14 @@ var CATALOGS = {
 			"what_i_saw": "Was ich gesehen habe",
 			"where": "Wo",
 			"steps_range": "Schritte {{range}}",
-			"flow_badge": "Ablauf"
+			"flow_badge": "Ablauf",
+			"pick_to_fix": "Zum Beheben auswählen: {{title}}"
+		},
+		fixMessage: {
+			"intro": "Behebe diese Befunde aus einer Design-Kritik.",
+			"code_at": "Der Code liegt hier: {{where}}",
+			"screens_at": "Die Screens sind hier: {{where}}",
+			"ask_where": "Wenn du nicht weißt, wo der Code dieser Screens liegt, frag mich, bevor du etwas änderst."
 		},
 		manifest: {
 			"description": "Eine Design-Kritik, die du einholen kannst, bevor du jemanden im Team fragst. Gib ihr einen einzelnen Screenshot, einen ganzen Ablauf über mehrere Screens, eine Figma-Datei, ein Git-Repository oder eine URL, die schon ausgeliefert wird, und sie findet die möglichen Screens, lässt dich auswählen, was angesehen wird, und meldet dann so zurück, wie es erfahrene Designer tun: ein Gesamteindruck, was funktioniert, und die Punkte, die zu schärfen sind, jeder an eine benannte Heuristik gebunden. Abläufe über mehrere Screens erhalten zusätzlich Ergebnisse über Screens hinweg, die ein einzelner Screen nicht zeigen kann — inkonsistente Bedienelemente, fehlender Fortschritt, kein Weg zurück, Sackgassen. Code und Figma werden gerendert, bevor sie beurteilt werden, damit nie Visuelles kritisiert wird, das nicht wirklich gesehen wurde, und sie sagt klar, welche Screens sie nicht erreicht hat, statt zu raten.",
@@ -651,8 +677,14 @@ var CATALOGS = {
 			"enlarge": "Enlarge",
 			"export": "Export",
 			"export_this_critique": "Export this critique",
-			"export_markdown": "Download as Markdown",
-			"export_json": "Download as JSON",
+			"export_picked": "Export selected ({{n}}) as Markdown",
+			"export_markdown": "Export full report (Markdown)",
+			"export_json": "Export full report (JSON)",
+			"fix_these": "Fix these",
+			"fix_these_count": "Fix these ({{n}})",
+			"fix_these_hint": "Opens a new chat with the picked findings already written. Nothing is sent until you send it.",
+			"pick_findings_to_fix": "Pick findings to fix in a chat",
+			"select_all": "Select all",
 			"full_size": "full size",
 			"full_size_view": "Full size view",
 			"history_count": "History ({{n}})",
@@ -730,7 +762,14 @@ var CATALOGS = {
 			"what_i_saw": "What I saw",
 			"where": "Where",
 			"steps_range": "steps {{range}}",
-			"flow_badge": "flow"
+			"flow_badge": "flow",
+			"pick_to_fix": "Pick to fix: {{title}}"
+		},
+		fixMessage: {
+			"intro": "Fix these findings from a design critique.",
+			"code_at": "The code is at: {{where}}",
+			"screens_at": "The screens are at: {{where}}",
+			"ask_where": "If you don’t know where the code for these screens is, ask me before you change anything."
 		},
 		manifest: {
 			"description": "A design critique you can run before you ask a colleague. Give it one screenshot, a whole multi-screen flow, a Figma file, a git repo, or a URL that is already serving, and it finds the candidate screens, lets you choose what to look at, then reports back the way an experienced designer would: an overall read, what is working, and the things worth tightening, each tied to a named heuristic. Multi-screen flows also get cross-screen findings that a single screen cannot show — inconsistent controls, missing progress, no way back, dead ends. It renders code and Figma before judging them, so it never critiques visuals it has not actually seen, and it says plainly which screens it could not get to instead of guessing.",
@@ -955,8 +994,14 @@ var CATALOGS = {
 			"enlarge": "Ampliar",
 			"export": "Exportar",
 			"export_this_critique": "Exportar esta crítica",
-			"export_markdown": "Descargar como Markdown",
-			"export_json": "Descargar como JSON",
+			"export_picked": "Exportar seleccionados ({{n}}) en Markdown",
+			"export_markdown": "Exportar informe completo (Markdown)",
+			"export_json": "Exportar informe completo (JSON)",
+			"fix_these": "Corregir estos",
+			"fix_these_count": "Corregir estos ({{n}})",
+			"fix_these_hint": "Abre un chat nuevo con los hallazgos elegidos ya escritos. No se envía nada hasta que tú lo envíes.",
+			"pick_findings_to_fix": "Elige hallazgos para corregir en un chat",
+			"select_all": "Seleccionar todo",
 			"full_size": "tamaño completo",
 			"full_size_view": "Vista a tamaño completo",
 			"history_count": "Historial ({{n}})",
@@ -1038,7 +1083,14 @@ var CATALOGS = {
 			"what_i_saw": "Qué vi",
 			"where": "Dónde",
 			"steps_range": "pasos {{range}}",
-			"flow_badge": "flujo"
+			"flow_badge": "flujo",
+			"pick_to_fix": "Elegir para corregir: {{title}}"
+		},
+		fixMessage: {
+			"intro": "Corrige estos hallazgos de una crítica de diseño.",
+			"code_at": "El código está en: {{where}}",
+			"screens_at": "Las pantallas están en: {{where}}",
+			"ask_where": "Si no sabes dónde está el código de estas pantallas, pregúntame antes de cambiar nada."
 		},
 		manifest: {
 			"description": "Una crítica de diseño que puedes ejecutar antes de pedírsela a un colega. Le das una captura, un flujo completo de varias pantallas, un archivo de Figma, un repositorio git o una URL que ya esté sirviendo, y encuentra las pantallas candidatas, te deja elegir qué revisar y luego responde como lo haría un diseñador con experiencia: una lectura general, lo que funciona y lo que vale la pena ajustar, cada punto ligado a una heurística con nombre. Los flujos de varias pantallas también reciben hallazgos entre pantallas que una sola no puede mostrar — controles inconsistentes, falta de indicación de avance, ninguna forma de volver, callejones sin salida. Renderiza el código y Figma antes de juzgarlos, así que nunca critica elementos visuales que no vio de verdad, y dice con claridad a qué pantallas no pudo llegar en lugar de adivinar.",
@@ -1226,8 +1278,14 @@ var CATALOGS = {
 			"enlarge": "Agrandir",
 			"export": "Exporter",
 			"export_this_critique": "Exporter cette critique",
-			"export_markdown": "Télécharger en Markdown",
-			"export_json": "Télécharger en JSON",
+			"export_picked": "Exporter la sélection ({{n}}) en Markdown",
+			"export_markdown": "Exporter le rapport complet (Markdown)",
+			"export_json": "Exporter le rapport complet (JSON)",
+			"fix_these": "Corriger ceci",
+			"fix_these_count": "Corriger ceci ({{n}})",
+			"fix_these_hint": "Ouvre une nouvelle discussion avec les remarques choisies déjà écrites. Rien n’est envoyé tant que vous ne l’envoyez pas.",
+			"pick_findings_to_fix": "Choisissez des remarques à corriger dans une discussion",
+			"select_all": "Tout sélectionner",
 			"full_size": "taille réelle",
 			"full_size_view": "Affichage taille réelle",
 			"history_count": "Historique ({{n}})",
@@ -1309,7 +1367,14 @@ var CATALOGS = {
 			"what_i_saw": "Ce que j'ai vu",
 			"where": "Où",
 			"steps_range": "étapes {{range}}",
-			"flow_badge": "parcours"
+			"flow_badge": "parcours",
+			"pick_to_fix": "Choisir pour corriger : {{title}}"
+		},
+		fixMessage: {
+			"intro": "Corrige ces remarques issues d’une critique de design.",
+			"code_at": "Le code se trouve ici : {{where}}",
+			"screens_at": "Les écrans se trouvent ici : {{where}}",
+			"ask_where": "Si tu ne sais pas où se trouve le code de ces écrans, demande-moi avant de modifier quoi que ce soit."
 		},
 		manifest: {
 			"description": "Une critique de design que tu peux lancer avant de solliciter un collègue. Donne-lui une capture d’écran, tout un parcours multi-écrans, un fichier Figma, un dépôt git ou une URL déjà servie, et il repère les écrans candidats, te laisse choisir ce qu’il doit examiner, puis rend son compte rendu comme le ferait un designer expérimenté : une lecture d’ensemble, ce qui fonctionne et ce qui mérite d’être resserré, chaque point rattaché à une heuristique nommée. Les parcours multi-écrans reçoivent en plus des conclusions transversales qu’un écran seul ne peut pas révéler — contrôles incohérents, progression absente, aucun retour possible, impasses. Il rend le code et Figma avant de les juger, donc il ne critique jamais un visuel qu’il n’a pas réellement vu, et il dit clairement quels écrans il n’a pas pu atteindre plutôt que de deviner.",
@@ -1495,8 +1560,14 @@ var CATALOGS = {
 			"enlarge": "बड़ा करें",
 			"export": "एक्सपोर्ट",
 			"export_this_critique": "यह समीक्षा एक्सपोर्ट करें",
-			"export_markdown": "Markdown के रूप में डाउनलोड करें",
-			"export_json": "JSON के रूप में डाउनलोड करें",
+			"export_picked": "चुनी हुई ({{n}}) Markdown में एक्सपोर्ट करें",
+			"export_markdown": "पूरी रिपोर्ट एक्सपोर्ट करें (Markdown)",
+			"export_json": "पूरी रिपोर्ट एक्सपोर्ट करें (JSON)",
+			"fix_these": "इन्हें ठीक करें",
+			"fix_these_count": "इन्हें ठीक करें ({{n}})",
+			"fix_these_hint": "चुनी हुई टिप्पणियाँ पहले से लिखकर एक नई चैट खोलता है। जब तक आप न भेजें, कुछ नहीं भेजा जाता।",
+			"pick_findings_to_fix": "चैट में ठीक करने के लिए टिप्पणियाँ चुनें",
+			"select_all": "सभी चुनें",
 			"full_size": "पूरा आकार",
 			"full_size_view": "पूरे आकार में देखें",
 			"history_count": "इतिहास ({{n}})",
@@ -1574,7 +1645,14 @@ var CATALOGS = {
 			"what_i_saw": "मैंने क्या देखा",
 			"where": "कहाँ",
 			"steps_range": "चरण {{range}}",
-			"flow_badge": "फ़्लो"
+			"flow_badge": "फ़्लो",
+			"pick_to_fix": "ठीक करने के लिए चुनें: {{title}}"
+		},
+		fixMessage: {
+			"intro": "डिज़ाइन समीक्षा की इन टिप्पणियों को ठीक करें।",
+			"code_at": "कोड यहाँ है: {{where}}",
+			"screens_at": "स्क्रीन यहाँ हैं: {{where}}",
+			"ask_where": "अगर आपको नहीं पता कि इन स्क्रीन का कोड कहाँ है, तो कुछ भी बदलने से पहले मुझसे पूछें।"
 		},
 		manifest: {
 			"description": "किसी साथी से पूछने से पहले खुद चलाई जा सकने वाली डिज़ाइन समीक्षा। इसे एक स्क्रीनशॉट, पूरा कई-स्क्रीन वाला फ़्लो, कोई Figma फ़ाइल, कोई git रिपो, या पहले से चल रहा URL दो, और यह संभावित स्क्रीन ढूँढ़ता है, तुम्हें चुनने देता है कि क्या देखना है, फिर एक तजुर्बेकार डिज़ाइनर की तरह बताता है: कुल मिलाकर क्या लगा, क्या ठीक काम कर रहा है, और किन चीज़ों को कसने की ज़रूरत है, हर बात किसी नामित ह्यूरिस्टिक से जुड़ी। कई-स्क्रीन वाले फ़्लो को क्रॉस-स्क्रीन नतीजे भी मिलते हैं जो एक स्क्रीन नहीं दिखा सकती — बेमेल कंट्रोल, गायब प्रगति, वापस जाने का रास्ता न होना, बंद गलियाँ। यह कोड और Figma को आँकने से पहले रेंडर करता है, इसलिए बिना देखे विज़ुअल पर कभी टिप्पणी नहीं करता, और अंदाज़ा लगाने की जगह साफ़ कह देता है कि किन स्क्रीन तक नहीं पहुँच पाया।",
@@ -1757,8 +1835,14 @@ var CATALOGS = {
 			"enlarge": "Ingrandisci",
 			"export": "Esporta",
 			"export_this_critique": "Esporta questa critica",
-			"export_markdown": "Scarica come Markdown",
-			"export_json": "Scarica come JSON",
+			"export_picked": "Esporta selezionate ({{n}}) in Markdown",
+			"export_markdown": "Esporta il report completo (Markdown)",
+			"export_json": "Esporta il report completo (JSON)",
+			"fix_these": "Correggi questi",
+			"fix_these_count": "Correggi questi ({{n}})",
+			"fix_these_hint": "Apre una nuova chat con le osservazioni scelte già scritte. Non viene inviato nulla finché non lo invii tu.",
+			"pick_findings_to_fix": "Scegli le osservazioni da correggere in una chat",
+			"select_all": "Seleziona tutto",
 			"full_size": "dimensione reale",
 			"full_size_view": "Vista a dimensione reale",
 			"history_count": "Cronologia ({{n}})",
@@ -1840,7 +1924,14 @@ var CATALOGS = {
 			"what_i_saw": "Cosa ho visto",
 			"where": "Dove",
 			"steps_range": "passi {{range}}",
-			"flow_badge": "flusso"
+			"flow_badge": "flusso",
+			"pick_to_fix": "Scegli per correggere: {{title}}"
+		},
+		fixMessage: {
+			"intro": "Correggi queste osservazioni di una critica di design.",
+			"code_at": "Il codice si trova qui: {{where}}",
+			"screens_at": "Le schermate si trovano qui: {{where}}",
+			"ask_where": "Se non sai dove si trova il codice di queste schermate, chiedimelo prima di cambiare qualcosa."
 		},
 		manifest: {
 			"description": "Una critica di design da fare prima di chiederla a un collega. Dagli uno screenshot, un intero flusso su più schermate, un file Figma, un repo git o un URL già in servizio: individua le schermate candidate, ti lascia scegliere cosa guardare e poi riferisce come farebbe un designer esperto: una lettura d’insieme, ciò che funziona e le cose da stringere, ognuna legata a un’euristica indicata per nome. I flussi su più schermate ricevono anche rilievi trasversali che una singola schermata non può mostrare — comandi incoerenti, avanzamento assente, nessuna via di ritorno, vicoli ciechi. Prima di giudicarli rende il codice e Figma, così non critica mai elementi visivi che non ha davvero visto, e dice chiaramente a quali schermate non è riuscito ad arrivare invece di tirare a indovinare.",
@@ -2024,8 +2115,14 @@ var CATALOGS = {
 			"enlarge": "拡大",
 			"export": "エクスポート",
 			"export_this_critique": "この批評をエクスポート",
-			"export_markdown": "Markdown でダウンロード",
-			"export_json": "JSON でダウンロード",
+			"export_picked": "選択した {{n}} 件を Markdown でエクスポート",
+			"export_markdown": "レポート全体をエクスポート（Markdown）",
+			"export_json": "レポート全体をエクスポート（JSON）",
+			"fix_these": "これらを修正",
+			"fix_these_count": "これらを修正 ({{n}})",
+			"fix_these_hint": "選んだ指摘が書き込まれた新しいチャットを開きます。自分で送信するまで何も送られません。",
+			"pick_findings_to_fix": "チャットで修正する指摘を選んでください",
+			"select_all": "すべて選択",
 			"full_size": "実際のサイズ",
 			"full_size_view": "実際のサイズで表示",
 			"history_count": "履歴（{{n}}）",
@@ -2099,7 +2196,14 @@ var CATALOGS = {
 			"what_i_saw": "見たこと",
 			"where": "場所",
 			"steps_range": "ステップ {{range}}",
-			"flow_badge": "フロー"
+			"flow_badge": "フロー",
+			"pick_to_fix": "修正対象に選ぶ: {{title}}"
+		},
+		fixMessage: {
+			"intro": "デザイン批評で出た次の指摘を修正してください。",
+			"code_at": "コードの場所: {{where}}",
+			"screens_at": "画面の場所: {{where}}",
+			"ask_where": "これらの画面のコードがどこにあるかわからない場合は、何かを変更する前に私に聞いてください。"
 		},
 		manifest: {
 			"use_case_1": "1 画面または製品フロー全体を、表示領域に紐づく重要度順のヒューリスティックベースの指摘で評価します。",
@@ -2273,8 +2377,14 @@ var CATALOGS = {
 			"enlarge": "확대",
 			"export": "내보내기",
 			"export_this_critique": "이 비평 내보내기",
-			"export_markdown": "Markdown으로 다운로드",
-			"export_json": "JSON으로 다운로드",
+			"export_picked": "선택한 항목 ({{n}}) Markdown으로 내보내기",
+			"export_markdown": "전체 보고서 내보내기 (Markdown)",
+			"export_json": "전체 보고서 내보내기 (JSON)",
+			"fix_these": "이 항목 수정",
+			"fix_these_count": "이 항목 수정 ({{n}})",
+			"fix_these_hint": "선택한 지적이 미리 작성된 새 채팅을 엽니다. 직접 보내기 전에는 아무것도 전송되지 않습니다.",
+			"pick_findings_to_fix": "채팅에서 수정할 지적을 선택하세요",
+			"select_all": "모두 선택",
 			"full_size": "실제 크기",
 			"full_size_view": "실제 크기로 보기",
 			"history_count": "기록 ({{n}})",
@@ -2348,7 +2458,14 @@ var CATALOGS = {
 			"what_i_saw": "본 내용",
 			"where": "위치",
 			"steps_range": "{{range}}단계",
-			"flow_badge": "흐름"
+			"flow_badge": "흐름",
+			"pick_to_fix": "수정할 항목으로 선택: {{title}}"
+		},
+		fixMessage: {
+			"intro": "디자인 비평에서 나온 다음 지적을 수정해 주세요.",
+			"code_at": "코드 위치: {{where}}",
+			"screens_at": "화면 위치: {{where}}",
+			"ask_where": "이 화면들의 코드가 어디에 있는지 모르면 무엇이든 변경하기 전에 저에게 물어보세요."
 		},
 		manifest: {
 			"use_case_1": "화면 하나 또는 전체 제품 흐름을 보이는 영역과 연결된 심각도순 휴리스틱 기반 결과로 검토합니다.",
@@ -2526,8 +2643,14 @@ var CATALOGS = {
 			"enlarge": "Ampliar",
 			"export": "Exportar",
 			"export_this_critique": "Exportar esta crítica",
-			"export_markdown": "Baixar em Markdown",
-			"export_json": "Baixar em JSON",
+			"export_picked": "Exportar selecionados ({{n}}) em Markdown",
+			"export_markdown": "Exportar relatório completo (Markdown)",
+			"export_json": "Exportar relatório completo (JSON)",
+			"fix_these": "Corrigir selecionados",
+			"fix_these_count": "Corrigir selecionados ({{n}})",
+			"fix_these_hint": "Abre um novo chat com os apontamentos escolhidos já escritos. Nada é enviado até você enviar.",
+			"pick_findings_to_fix": "Escolha apontamentos para corrigir em um chat",
+			"select_all": "Selecionar todos",
 			"full_size": "tamanho real",
 			"full_size_view": "Visualização em tamanho real",
 			"history_count": "Histórico ({{n}})",
@@ -2609,7 +2732,14 @@ var CATALOGS = {
 			"what_i_saw": "O que eu vi",
 			"where": "Onde",
 			"steps_range": "etapas {{range}}",
-			"flow_badge": "fluxo"
+			"flow_badge": "fluxo",
+			"pick_to_fix": "Escolher para corrigir: {{title}}"
+		},
+		fixMessage: {
+			"intro": "Corrija estes apontamentos de uma crítica de design.",
+			"code_at": "O código está em: {{where}}",
+			"screens_at": "As telas estão em: {{where}}",
+			"ask_where": "Se você não souber onde está o código destas telas, me pergunte antes de mudar qualquer coisa."
 		},
 		manifest: {
 			"description": "Uma crítica de design que você pode rodar antes de pedir a um colega. Dê a ele uma captura de tela, um fluxo inteiro de várias telas, um arquivo do Figma, um repositório git ou uma URL que já esteja servindo, e ele encontra as telas candidatas, deixa você escolher o que examinar e responde como faria um designer experiente: uma leitura geral, o que está funcionando e os pontos que valem um ajuste, cada um ligado a uma heurística nomeada. Fluxos de várias telas também recebem descobertas entre telas que uma tela isolada não revela — controles inconsistentes, falta de indicação de progresso, nenhum caminho de volta, becos sem saída. Ele renderiza código e Figma antes de julgá-los, então nunca critica um visual que não viu de fato, e diz claramente a quais telas não conseguiu chegar, em vez de adivinhar.",
@@ -2799,8 +2929,14 @@ var CATALOGS = {
 			"enlarge": "Увеличить",
 			"export": "Экспорт",
 			"export_this_critique": "Экспортировать этот разбор",
-			"export_markdown": "Скачать в Markdown",
-			"export_json": "Скачать в JSON",
+			"export_picked": "Экспортировать выбранные ({{n}}) в Markdown",
+			"export_markdown": "Экспортировать весь отчёт (Markdown)",
+			"export_json": "Экспортировать весь отчёт (JSON)",
+			"fix_these": "Исправить это",
+			"fix_these_count": "Исправить это ({{n}})",
+			"fix_these_hint": "Откроется новый чат, где выбранные замечания уже написаны. Ничего не уйдёт, пока вы сами не отправите.",
+			"pick_findings_to_fix": "Выберите замечания, чтобы исправить их в чате",
+			"select_all": "Выбрать все",
 			"full_size": "полный размер",
 			"full_size_view": "Просмотр в полном размере",
 			"history_count": "История ({{n}})",
@@ -2886,7 +3022,14 @@ var CATALOGS = {
 			"what_i_saw": "Что я увидел",
 			"where": "Где",
 			"steps_range": "шаги {{range}}",
-			"flow_badge": "сценарий"
+			"flow_badge": "сценарий",
+			"pick_to_fix": "Выбрать для исправления: {{title}}"
+		},
+		fixMessage: {
+			"intro": "Исправь эти замечания из разбора дизайна.",
+			"code_at": "Код находится здесь: {{where}}",
+			"screens_at": "Экраны находятся здесь: {{where}}",
+			"ask_where": "Если не знаешь, где находится код этих экранов, спроси меня, прежде чем что-либо менять."
 		},
 		manifest: {
 			"description": "Разбор дизайна, который можно провести до того, как спрашивать коллегу. Дай ему один скриншот, целый многоэкранный сценарий, файл Figma, репозиторий git или уже работающий URL — он найдёт подходящие экраны, даст выбрать, что смотреть, а потом ответит так, как ответил бы опытный дизайнер: общее впечатление, что работает хорошо и что стоит подтянуть, причём каждый пункт привязан к названной эвристике. Для многоэкранных сценариев добавляются межэкранные наблюдения, которых не видно на одном экране — несогласованные элементы управления, отсутствие индикации хода работы, невозможность вернуться, тупики. Код и Figma он сначала отрисовывает и только потом судит, поэтому никогда не критикует то, чего на самом деле не видел, и прямо говорит, до каких экранов не смог добраться, вместо того чтобы догадываться.",
@@ -3075,8 +3218,14 @@ var CATALOGS = {
 			"enlarge": "放大",
 			"export": "导出",
 			"export_this_critique": "导出此评审",
-			"export_markdown": "下载为 Markdown",
-			"export_json": "下载为 JSON",
+			"export_picked": "导出所选（{{n}}）为 Markdown",
+			"export_markdown": "导出完整报告（Markdown）",
+			"export_json": "导出完整报告（JSON）",
+			"fix_these": "修复这些",
+			"fix_these_count": "修复这些 ({{n}})",
+			"fix_these_hint": "打开一个新聊天，所选问题已写好。在你发送之前，不会发出任何内容。",
+			"pick_findings_to_fix": "选择要在聊天中修复的问题",
+			"select_all": "全选",
 			"full_size": "原始尺寸",
 			"full_size_view": "查看原图",
 			"history_count": "历史记录（{{n}}）",
@@ -3150,7 +3299,14 @@ var CATALOGS = {
 			"what_i_saw": "我看到的",
 			"where": "位置",
 			"steps_range": "第 {{range}} 步",
-			"flow_badge": "流程"
+			"flow_badge": "流程",
+			"pick_to_fix": "选择以修复：{{title}}"
+		},
+		fixMessage: {
+			"intro": "请修复设计评审中的这些问题。",
+			"code_at": "代码位置：{{where}}",
+			"screens_at": "界面位置：{{where}}",
+			"ask_where": "如果你不知道这些界面的代码在哪里，请在做任何更改之前先问我。"
 		},
 		manifest: {
 			"use_case_1": "根据可见区域，以严重程度和设计准则为依据，评审单个界面或完整产品流程。",
@@ -3802,6 +3958,7 @@ var S = {
 		borderBottom: "1px solid var(--border)",
 		maxHeight: "52vh"
 	},
+	railMain: { flex: "1 0 auto" },
 	railHead: {
 		display: "flex",
 		flexWrap: "wrap",
@@ -3883,6 +4040,14 @@ var S = {
 		padding: "7px",
 		borderRadius: "8px",
 		cursor: "pointer"
+	},
+	exportMenu: {
+		width: "max-content",
+		maxWidth: "330px"
+	},
+	menuItemApart: {
+		borderBottom: "1px solid var(--border)",
+		borderRadius: "8px 8px 0 0"
 	},
 	menuThumb: {
 		width: "48px",
@@ -4020,6 +4185,22 @@ var S = {
 		justifyContent: "center",
 		flexShrink: 0
 	},
+	fPick: {
+		display: "flex",
+		alignItems: "center",
+		justifyContent: "center",
+		width: "26px",
+		height: "40px",
+		flexShrink: 0,
+		cursor: "pointer"
+	},
+	fPickBox: {
+		width: "15px",
+		height: "15px",
+		margin: 0,
+		cursor: "pointer",
+		accentColor: "var(--accent)"
+	},
 	fTitle: {
 		fontSize: "13px",
 		fontWeight: 600,
@@ -4074,6 +4255,43 @@ var S = {
 		color: "var(--muted)",
 		lineHeight: 1.45,
 		marginBottom: "4px"
+	},
+	railWithFoot: {
+		display: "flex",
+		flexDirection: "column",
+		padding: "18px 18px 0",
+		scrollPaddingBottom: "64px"
+	},
+	fixFoot: {
+		position: "sticky",
+		bottom: 0,
+		zIndex: 5,
+		display: "flex",
+		flexWrap: "wrap",
+		alignItems: "center",
+		gap: "8px 14px",
+		margin: "18px -18px 0",
+		padding: "10px 18px",
+		borderTop: "1px solid var(--border)",
+		background: "linear-gradient(rgba(127,127,127,0.05), rgba(127,127,127,0.05)), var(--bg)"
+	},
+	fixAll: {
+		display: "flex",
+		alignItems: "center",
+		gap: "10px",
+		minHeight: "32px",
+		paddingLeft: "5.5px",
+		fontSize: "12.5px",
+		fontWeight: 600,
+		cursor: "pointer"
+	},
+	fixBtn: {
+		marginLeft: "auto",
+		padding: "7px 14px",
+		whiteSpace: "nowrap",
+		border: "1px solid var(--accent)",
+		background: "var(--accent)",
+		color: "var(--accent-fg)"
 	},
 	composerMid: {
 		flex: 1,
@@ -5681,6 +5899,36 @@ function resolveScreens(rep, uploaded) {
 		url: u.url
 	}));
 }
+function sourceOf(kind, value, handle) {
+	if (!value) return void 0;
+	if (kind === "local") {
+		const folder = handle?.startsWith("local:") ? handle.slice(6) : value;
+		return /^(?:[\\/~]|[a-z]:[\\/])/i.test(folder) ? {
+			kind,
+			value: folder
+		} : void 0;
+	}
+	if (kind === "repo") return {
+		kind,
+		value
+	};
+	if (kind !== "url") return void 0;
+	try {
+		const u = new URL(value);
+		if (u.username || u.password) {
+			u.username = "";
+			u.password = "";
+			return {
+				kind,
+				value: u.href
+			};
+		}
+	} catch {}
+	return {
+		kind,
+		value
+	};
+}
 var loadHistory = () => {
 	try {
 		return JSON.parse(localStorage.getItem("dc-history-v1") || "[]");
@@ -5936,6 +6184,36 @@ var isFlowFinding = (f) => f.scope === "flow" || Array.isArray(f.steps) && f.ste
 * from them it would send the reader to steps 2 and 3, so a file names each one.
 */
 var stepList = (f) => [...new Set(Array.isArray(f.steps) ? f.steps : [])].sort((a, b) => a - b).join(", ");
+function findingFields(f, screens, text) {
+	const steps = () => {
+		if (screens.length < 2) return "";
+		if (isFlowFinding(f)) {
+			const range = stepList(f);
+			return range && t("findingRow.steps_range", { range });
+		}
+		const on = screens.find((s) => s.step === stepOf(f));
+		return on ? t("designCritiquePage.step_n", { n: fmtNumber(on.step) }) + " · " + (text(on.label) || t("utils.screen_fallback")) : "";
+	};
+	return [
+		{ value: steps() },
+		{
+			label: t("findingRow.where"),
+			value: text(f.location)
+		},
+		{
+			label: t("findingRow.what_i_saw"),
+			value: text(f.evidence)
+		},
+		{
+			label: /accessib/i.test(f.category || "") ? t("findingRow.fix") : t("findingRow.suggestion"),
+			value: text(f.fix)
+		},
+		{
+			label: t("findingRow.based_on"),
+			value: text((f.rules || []).filter((r) => r.trim()).join("; "))
+		}
+	].filter((field) => field.value);
+}
 var imagesOf = (report, screens) => [...screens, ...(report.screens || []).map((s, i) => ({
 	...s,
 	step: s.step ?? i + 1
@@ -6106,27 +6384,7 @@ function reportMarkdown(report, screens) {
 	const text = (s) => inline(withoutImagePaths(s || "", images));
 	const list = (items) => (items || []).map(text).filter(Boolean);
 	const bullets = (items) => items.map((i) => "- " + i).join("\n");
-	const isFlow = screens.length > 1;
-	const steps = (f) => {
-		if (!isFlow) return "";
-		if (isFlowFinding(f)) {
-			const range = stepList(f);
-			return range && t("findingRow.steps_range", { range });
-		}
-		const on = screens.find((s) => s.step === stepOf(f));
-		return on ? t("designCritiquePage.step_n", { n: fmtNumber(on.step) }) + " · " + (text(on.label) || t("utils.screen_fallback")) : "";
-	};
-	const field = (label, value) => value && "**" + label + ":** " + value;
-	const finding = (f) => {
-		const fields = [
-			steps(f),
-			field(t("findingRow.where"), text(f.location)),
-			field(t("findingRow.what_i_saw"), text(f.evidence)),
-			field(/accessib/i.test(f.category || "") ? t("findingRow.fix") : t("findingRow.suggestion"), text(f.fix)),
-			field(t("findingRow.based_on"), text((f.rules || []).filter((r) => r.trim()).join("; ")))
-		].filter(Boolean);
-		return ["### " + (text(f.title) || t("findingRow.finding")), bullets(fields)];
-	};
+	const finding = (f) => ["### " + (text(f.title) || t("findingRow.finding")), bullets(findingFields(f, screens, text).map(({ label, value }) => (label ? "**" + label + ":** " : "") + value))];
 	const keep = list(report.keep);
 	const couldNotSee = list(report.couldNotSee);
 	const findings = (report.findings || []).slice().sort(bySev);
@@ -6202,6 +6460,18 @@ function downloadText(name, mime, text) {
 	a.download = name;
 	a.click();
 	setTimeout(() => URL.revokeObjectURL(url), 1e4);
+}
+// src/fixMessage.ts
+var oneLine = (s) => s.replace(/\s+/g, " ").trim();
+function whereItIs(source) {
+	if (source && source.kind !== "url") return [t("fixMessage.code_at", { where: source.value })];
+	return [...source ? [t("fixMessage.screens_at", { where: source.value })] : [], t("fixMessage.ask_where")];
+}
+function fixMessage(report, screens, picked, source) {
+	const images = imagesOf(report, screens);
+	const text = (s) => oneLine(withoutImagePaths(s || "", images));
+	const findings = picked.slice().sort(bySev).map((f, i) => [i + 1 + ". [" + sevOf(f.severity).label + "] " + (text(f.title) || t("findingRow.finding")), ...findingFields(f, screens, text).map(({ label, value }) => "   - " + (label ? label + ": " : "") + value)].join("\n"));
+	return [[t("fixMessage.intro"), ...whereItIs(source)].join("\n"), ...findings].join("\n\n");
 }
 // src/fileTokens.ts
 /**
@@ -6283,7 +6553,7 @@ function useToasts() {
 	};
 }
 // src/FindingRow.tsx
-function FindingRow({ finding: f, isOpen, isActive, flowScoped, pinNum, stepRange, withMarks, onEnter, onLeave, onClick, rowRef }) {
+function FindingRow({ finding: f, isOpen, isActive, flowScoped, pinNum, stepRange, withMarks, onEnter, onLeave, onClick, rowRef, pick }) {
 	const s = sevOf(f.severity);
 	const Icon = s.icon;
 	return /* @__PURE__ */ jsxs("div", {
@@ -6298,74 +6568,93 @@ function FindingRow({ finding: f, isOpen, isActive, flowScoped, pinNum, stepRang
 		},
 		onMouseEnter: onEnter,
 		onMouseLeave: onLeave,
-		children: [/* @__PURE__ */ jsxs(Clickable, {
-			style: S.fRow,
-			onClick,
-			children: [flowScoped ? /* @__PURE__ */ jsx("span", {
+		children: [/* @__PURE__ */ jsxs("div", {
+			style: {
+				display: "flex",
+				alignItems: "flex-start"
+			},
+			children: [pick ? /* @__PURE__ */ jsx("label", {
+				style: S.fPick,
+				children: /* @__PURE__ */ jsx("input", {
+					type: "checkbox",
+					style: S.fPickBox,
+					checked: pick.on,
+					onChange: pick.toggle,
+					"aria-label": t("findingRow.pick_to_fix", { title: f.title || t("findingRow.finding") })
+				})
+			}) : null, /* @__PURE__ */ jsxs(Clickable, {
 				style: {
-					...S.flowBadge,
-					background: s.color,
-					color: readableOn(s.color)
-				},
-				children: stepRange || t("findingRow.flow_badge")
-			}) : /* @__PURE__ */ jsx("span", {
-				style: {
-					...S.numBadge,
-					background: s.color,
-					color: readableOn(s.color),
-					marginTop: "1px"
-				},
-				children: String(pinNum || "·")
-			}), /* @__PURE__ */ jsxs("div", {
-				style: {
+					...S.fRow,
 					flex: 1,
 					minWidth: 0
 				},
-				children: [/* @__PURE__ */ jsxs("div", {
+				onClick,
+				children: [flowScoped ? /* @__PURE__ */ jsx("span", {
 					style: {
-						display: "flex",
-						alignItems: "flex-start",
-						gap: "10px"
+						...S.flowBadge,
+						background: s.color,
+						color: readableOn(s.color)
 					},
-					children: [/* @__PURE__ */ jsx("span", {
-						style: S.fTitle,
-						children: withMarks(f.title || t("findingRow.finding"))
-					}), /* @__PURE__ */ jsx(ChevronRight, {
-						size: 15,
-						style: {
-							flexShrink: 0,
-							marginTop: "2px",
-							transform: isOpen ? "rotate(90deg)" : "none",
-							transition: "transform .15s",
-							color: "var(--muted)"
-						}
-					})]
+					children: stepRange || t("findingRow.flow_badge")
+				}) : /* @__PURE__ */ jsx("span", {
+					style: {
+						...S.numBadge,
+						background: s.color,
+						color: readableOn(s.color),
+						marginTop: "1px"
+					},
+					children: String(pinNum || "·")
 				}), /* @__PURE__ */ jsxs("div", {
 					style: {
-						display: "flex",
-						alignItems: "center",
-						gap: "8px",
-						marginTop: "7px",
-						flexWrap: "wrap"
+						flex: 1,
+						minWidth: 0
 					},
-					children: [
-						/* @__PURE__ */ jsxs("span", {
+					children: [/* @__PURE__ */ jsxs("div", {
+						style: {
+							display: "flex",
+							alignItems: "flex-start",
+							gap: "10px"
+						},
+						children: [/* @__PURE__ */ jsx("span", {
+							style: S.fTitle,
+							children: withMarks(f.title || t("findingRow.finding"))
+						}), /* @__PURE__ */ jsx(ChevronRight, {
+							size: 15,
 							style: {
-								...S.sevPill,
-								color: s.color,
-								borderColor: s.color
-							},
-							children: [/* @__PURE__ */ jsx(Icon, { size: 12 }), s.label]
-						}),
-						f.category ? /* @__PURE__ */ jsx("span", {
-							style: S.fMeta,
-							children: f.category
-						}) : null,
-						flowScoped && stepRange ? /* @__PURE__ */ jsx("span", {
-							style: S.fMeta,
-							children: "· " + t("findingRow.steps_range", { range: stepRange })
-						}) : null
-					]
+								flexShrink: 0,
+								marginTop: "2px",
+								transform: isOpen ? "rotate(90deg)" : "none",
+								transition: "transform .15s",
+								color: "var(--muted)"
+							}
+						})]
+					}), /* @__PURE__ */ jsxs("div", {
+						style: {
+							display: "flex",
+							alignItems: "center",
+							gap: "8px",
+							marginTop: "7px",
+							flexWrap: "wrap"
+						},
+						children: [
+							/* @__PURE__ */ jsxs("span", {
+								style: {
+									...S.sevPill,
+									color: s.color,
+									borderColor: s.color
+								},
+								children: [/* @__PURE__ */ jsx(Icon, { size: 12 }), s.label]
+							}),
+							f.category ? /* @__PURE__ */ jsx("span", {
+								style: S.fMeta,
+								children: f.category
+							}) : null,
+							flowScoped && stepRange ? /* @__PURE__ */ jsx("span", {
+								style: S.fMeta,
+								children: "· " + t("findingRow.steps_range", { range: stepRange })
+							}) : null
+						]
+					})]
 				})]
 			})]
 		}), isOpen ? /* @__PURE__ */ jsxs("div", {
@@ -7330,6 +7619,7 @@ function DesignCritiquePage() {
 	const [zoom, setZoom] = useState(false);
 	const [active, setActive] = useState(null);
 	const [open, setOpen] = useState(() => /* @__PURE__ */ new Set([0]));
+	const [toFix, setToFix] = useState(() => /* @__PURE__ */ new Set());
 	const [screenIdx, setScreenIdx] = useState(0);
 	const [refText, setRefText] = useState("");
 	const [staged, setStaged] = useState([]);
@@ -7338,6 +7628,7 @@ function DesignCritiquePage() {
 	const [pendingKind, setPendingKind] = useState(null);
 	const reduceMotion = useReduceMotion();
 	const { toasts } = useToasts();
+	const { openChat } = useChatLauncher();
 	const inputRef = useRef(null);
 	const rootRef = useRef(null);
 	const historyBtnRef = useRef(null);
@@ -7532,7 +7823,8 @@ function DesignCritiquePage() {
 			report,
 			screens: screens || [],
 			entryId: entry ? entry.id : null,
-			ts: entry?.ts
+			ts: entry?.ts,
+			source: entry?.source
 		});
 		const saved = (entry && Array.isArray(entry.asks) ? entry.asks : []).map((a) => a.turns ? a : {
 			id: a.id,
@@ -7554,6 +7846,7 @@ function DesignCritiquePage() {
 			askSlotRef.current = "";
 		}
 		setOpen(/* @__PURE__ */ new Set([0]));
+		setToFix(/* @__PURE__ */ new Set());
 		setActive(null);
 		setZoom(false);
 		setScreenIdx(0);
@@ -7593,6 +7886,8 @@ function DesignCritiquePage() {
 		const at = cur.findIndex((e) => e.slotKey === slotKey);
 		const thumbUrl = screens[0] ? screens[0].url : "";
 		const read = rep.overallRead || "";
+		const job = loadJobs().find((j) => j.slotKey === slotKey);
+		const source = sourceOf(job?.kind, job?.value);
 		if (at < 0) {
 			next = [{
 				id: Date.now(),
@@ -7601,7 +7896,8 @@ function DesignCritiquePage() {
 				screens,
 				thumbUrl,
 				read,
-				report: rep
+				report: rep,
+				source
 			}, ...cur];
 			saveHistory(next);
 		} else if (cur[at].pending) {
@@ -7612,6 +7908,7 @@ function DesignCritiquePage() {
 				thumbUrl,
 				read,
 				report: rep,
+				source,
 				pending: false
 			};
 			saveHistory(next);
@@ -7651,7 +7948,7 @@ function DesignCritiquePage() {
 			message
 		}]);
 	};
-	const ask = async (prompt, uploaded, foreground = true, sent = []) => {
+	const ask = async (prompt, uploaded, foreground = true, sent = [], source) => {
 		let slotKey = "";
 		try {
 			slotKey = await openSlot();
@@ -7661,6 +7958,8 @@ function DesignCritiquePage() {
 				stage: "analyzing",
 				slotKey,
 				screens: uploaded || [],
+				kind: source?.kind,
+				value: source?.value,
 				ts: Date.now()
 			});
 			await send(slotKey, prompt);
@@ -7817,7 +8116,7 @@ function DesignCritiquePage() {
 			setPhase("error");
 		}
 	};
-	const critiqueRendered = async (out, jobKey, seq, brief) => {
+	const critiqueRendered = async (out, jobKey, seq, brief, source) => {
 		const rendered = Array.isArray(out.screens) ? out.screens.filter((s) => s && s.path) : [];
 		if (!rendered.length) {
 			if (jobKey) {
@@ -7849,7 +8148,7 @@ function DesignCritiquePage() {
 			});
 			setScreenIdx(0);
 		}
-		await ask(IMAGES_PROMPT(paths, brief, method, missed), uploaded, mine);
+		await ask(IMAGES_PROMPT(paths, brief, method, missed), uploaded, mine, [], source);
 	};
 	const runScoped = async () => {
 		if (!scope || !picked.length || !refTarget) return;
@@ -7886,7 +8185,7 @@ function DesignCritiquePage() {
 				});
 			});
 			if (runSeqRef.current !== seq) return;
-			await critiqueRendered(out, jobKey, seq, brief);
+			await critiqueRendered(out, jobKey, seq, brief, sourceOf(refTarget.kind, refTarget.value, refHandle));
 		} catch (e) {
 			if (runSeqRef.current !== seq) return;
 			const flag = e;
@@ -7992,7 +8291,7 @@ function DesignCritiquePage() {
 				try {
 					const out = await designCritiqueApi.pollRender(job.renderJob);
 					if (runSeqRef.current !== seq) return;
-					await critiqueRendered(out, job.slotKey, seq, job.refBrief || "");
+					await critiqueRendered(out, job.slotKey, seq, job.refBrief || "", sourceOf(job.kind, job.value, job.handle));
 				} catch (e) {
 					if (runSeqRef.current !== seq) return;
 					const flag = e;
@@ -8429,9 +8728,13 @@ function DesignCritiquePage() {
 		setOpenMenu(null);
 		exportBtnRef.current?.focus();
 		if (!report) return;
-		const name = exportFileName(current?.ts || Date.now()) + "." + format;
-		if (format === "md") downloadText(name, "text/markdown", reportMarkdown(report, screens));
-		else downloadText(name, "application/json", reportJson(report, screens));
+		const name = exportFileName(current?.ts || Date.now());
+		if (format === "json") downloadText(name + ".json", "application/json", reportJson(report, screens));
+		else if (format === "md") downloadText(name + ".md", "text/markdown", reportMarkdown(report, screens));
+		else downloadText(name + "-selected.md", "text/markdown", reportMarkdown({
+			screens: report.screens,
+			findings: pickedFindings()
+		}, screens));
 	};
 	const toggle = (i) => setOpen((prev) => {
 		const n = new Set(prev);
@@ -8483,6 +8786,23 @@ function DesignCritiquePage() {
 		});
 	});
 	if (!isFlow) screenFindings.forEach((f, i) => pinNo.set(f, i + 1));
+	const canFix = phase === "report" && current?.entryId != null;
+	const fixable = canFix ? all.filter((f) => !isFlow || isFlowFinding(f) || screens.some((s) => s.step === stepOf(f))).map((f) => idxOf.get(f)) : [];
+	const allPicked = fixable.every((i) => toFix.has(i));
+	const pickedFindings = () => all.filter((f) => toFix.has(idxOf.get(f)));
+	const toggleToFix = (i) => setToFix((prev) => {
+		const n = new Set(prev);
+		if (n.has(i)) n.delete(i);
+		else n.add(i);
+		return n;
+	});
+	const fixThese = () => {
+		if (!report || !toFix.size) return;
+		openChat({
+			message: fixMessage(report, screens, pickedFindings(), current?.source),
+			autoSend: false
+		});
+	};
 	const stepRange = (f) => {
 		const st = Array.isArray(f.steps) ? f.steps.slice().sort((a, b) => a - b) : [];
 		if (!st.length) return "";
@@ -8619,16 +8939,26 @@ function DesignCritiquePage() {
 					"aria-controls": "dc-export-menu",
 					children: [t("designCritiquePage.export"), /* @__PURE__ */ jsx(ChevronDown, { size: 12 })]
 				}), openMenu === "export" ? /* @__PURE__ */ jsx("div", {
-					style: S.menu,
+					style: {
+						...S.menu,
+						...S.exportMenu
+					},
 					id: "dc-export-menu",
 					role: "menu",
 					ref: exportMenuRef,
 					tabIndex: -1,
 					"aria-label": t("designCritiquePage.export_this_critique"),
-					children: ["md", "json"].map((format) => /* @__PURE__ */ jsx("div", {
+					children: (toFix.size ? [
+						"picked",
+						"md",
+						"json"
+					] : ["md", "json"]).map((format) => /* @__PURE__ */ jsx("div", {
 						role: "menuitem",
 						tabIndex: 0,
-						style: S.menuItem,
+						style: {
+							...S.menuItem,
+							...format === "picked" ? S.menuItemApart : {}
+						},
 						onClick: () => exportAs(format),
 						onKeyDown: (ev) => {
 							if (ev.key === "Enter" || ev.key === " ") {
@@ -8637,8 +8967,11 @@ function DesignCritiquePage() {
 							}
 						},
 						children: /* @__PURE__ */ jsx("span", {
-							style: S.menuRead,
-							children: format === "md" ? t("designCritiquePage.export_markdown") : t("designCritiquePage.export_json")
+							style: {
+								...S.menuRead,
+								whiteSpace: "normal"
+							},
+							children: format === "picked" ? t("designCritiquePage.export_picked", { n: fmtNumber(toFix.size) }) : format === "md" ? t("designCritiquePage.export_markdown") : t("designCritiquePage.export_json")
 						})
 					}, format))
 				}) : null] }) : null,
@@ -8760,7 +9093,11 @@ function DesignCritiquePage() {
 			},
 			rowRef: (el) => {
 				rowRefs.current[i] = el;
-			}
+			},
+			pick: canFix ? {
+				on: toFix.has(i),
+				toggle: () => toggleToFix(i)
+			} : void 0
 		}, i);
 	};
 	let railBody;
@@ -8990,17 +9327,46 @@ function DesignCritiquePage() {
 			onDismiss: () => setBackgroundFailures((prev) => prev.filter((x) => x.slotKey !== f.slotKey))
 		}, f.slotKey))
 	}) : null;
+	const fixFoot = fixable.length ? /* @__PURE__ */ jsxs("div", {
+		style: S.fixFoot,
+		children: [/* @__PURE__ */ jsxs("label", {
+			style: S.fixAll,
+			children: [/* @__PURE__ */ jsx("input", {
+				type: "checkbox",
+				style: S.fPickBox,
+				checked: allPicked,
+				ref: (el) => {
+					if (el) el.indeterminate = toFix.size > 0 && !allPicked;
+				},
+				onChange: () => setToFix(new Set(allPicked ? [] : fixable))
+			}), t("designCritiquePage.select_all")]
+		}), /* @__PURE__ */ jsxs("button", {
+			style: {
+				...S.linkBtn,
+				...S.fixBtn,
+				...toFix.size ? {} : S.startOff
+			},
+			"aria-disabled": !toFix.size,
+			onClick: fixThese,
+			title: toFix.size ? t("designCritiquePage.fix_these_hint") : t("designCritiquePage.pick_findings_to_fix"),
+			children: [/* @__PURE__ */ jsx(MessageSquare, { size: 13 }), toFix.size ? t("designCritiquePage.fix_these_count", { n: fmtNumber(toFix.size) }) : t("designCritiquePage.fix_these")]
+		})]
+	}) : null;
 	const rail = /* @__PURE__ */ jsxs("div", {
 		style: {
 			...S.rail,
-			...narrow ? S.railNarrow : {}
+			...narrow ? S.railNarrow : {},
+			...fixable.length ? S.railWithFoot : {}
 		},
 		onMouseUp: phase === "report" ? captureSelection : void 0,
-		children: [
-			railHead,
-			railFailures,
-			railBody
-		]
+		children: [/* @__PURE__ */ jsxs("div", {
+			style: S.railMain,
+			children: [
+				railHead,
+				railFailures,
+				railBody
+			]
+		}), fixFoot]
 	});
 	let canvasInner;
 	if (phase === "scoping" && scope) canvasInner = /* @__PURE__ */ jsx(ScopingPicker, {

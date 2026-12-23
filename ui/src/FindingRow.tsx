@@ -20,12 +20,13 @@ interface Props {
   onLeave: () => void
   onClick: () => void
   rowRef: (el: HTMLDivElement | null) => void
+  pick?: { on: boolean; toggle: () => void }
 }
 
 // One finding row. `badge` is either a pin number or a step-range chip.
 export default function FindingRow({
   finding: f, isOpen, isActive, flowScoped, pinNum, stepRange,
-  withMarks, onEnter, onLeave, onClick, rowRef,
+  withMarks, onEnter, onLeave, onClick, rowRef, pick,
 }: Props) {
   const s = sevOf(f.severity)
   const Icon = s.icon
@@ -48,22 +49,32 @@ export default function FindingRow({
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
     >
-      <Clickable style={S.fRow} onClick={onClick}>
-        {flowScoped
-          ? <span style={{ ...S.flowBadge, background: s.color, color: readableOn(s.color) }}>{stepRange || i18nT('findingRow.flow_badge')}</span>
-          : <span style={{ ...S.numBadge, background: s.color, color: readableOn(s.color), marginTop: '1px' }}>{String(pinNum || '·')}</span>}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-            <span style={S.fTitle}>{withMarks(f.title || i18nT('findingRow.finding'))}</span>
-            <ChevronRight size={15} style={{ flexShrink: 0, marginTop: '2px', transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform .15s', color: 'var(--muted)' }} />
+      <div style={{ display: 'flex', alignItems: 'flex-start' }}>
+        {pick ? (
+          <label style={S.fPick}>
+            <input
+              type="checkbox" style={S.fPickBox} checked={pick.on} onChange={pick.toggle}
+              aria-label={i18nT('findingRow.pick_to_fix', { title: f.title || i18nT('findingRow.finding') })}
+            />
+          </label>
+        ) : null}
+        <Clickable style={{ ...S.fRow, flex: 1, minWidth: 0 }} onClick={onClick}>
+          {flowScoped
+            ? <span style={{ ...S.flowBadge, background: s.color, color: readableOn(s.color) }}>{stepRange || i18nT('findingRow.flow_badge')}</span>
+            : <span style={{ ...S.numBadge, background: s.color, color: readableOn(s.color), marginTop: '1px' }}>{String(pinNum || '·')}</span>}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+              <span style={S.fTitle}>{withMarks(f.title || i18nT('findingRow.finding'))}</span>
+              <ChevronRight size={15} style={{ flexShrink: 0, marginTop: '2px', transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform .15s', color: 'var(--muted)' }} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '7px', flexWrap: 'wrap' }}>
+              <span style={{ ...S.sevPill, color: s.color, borderColor: s.color }}><Icon size={12} />{s.label}</span>
+              {f.category ? <span style={S.fMeta}>{f.category}</span> : null}
+              {flowScoped && stepRange ? <span style={S.fMeta}>{'· ' + i18nT('findingRow.steps_range', { range: stepRange })}</span> : null}
+            </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '7px', flexWrap: 'wrap' }}>
-            <span style={{ ...S.sevPill, color: s.color, borderColor: s.color }}><Icon size={12} />{s.label}</span>
-            {f.category ? <span style={S.fMeta}>{f.category}</span> : null}
-            {flowScoped && stepRange ? <span style={S.fMeta}>{'· ' + i18nT('findingRow.steps_range', { range: stepRange })}</span> : null}
-          </div>
-        </div>
-      </Clickable>
+        </Clickable>
+      </div>
       {isOpen ? (
         <div style={S.fBody}>
           {f.location ? <div><span style={S.fLabel}>{i18nT('findingRow.where')} </span>{f.location}</div> : null}

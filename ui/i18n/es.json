@@ -106,8 +106,14 @@
     "enlarge": "Ampliar",
     "export": "Exportar",
     "export_this_critique": "Exportar esta crítica",
-    "export_markdown": "Descargar como Markdown",
-    "export_json": "Descargar como JSON",
+    "export_picked": "Exportar seleccionados ({{n}}) en Markdown",
+    "export_markdown": "Exportar informe completo (Markdown)",
+    "export_json": "Exportar informe completo (JSON)",
+    "fix_these": "Corregir estos",
+    "fix_these_count": "Corregir estos ({{n}})",
+    "fix_these_hint": "Abre un chat nuevo con los hallazgos elegidos ya escritos. No se envía nada hasta que tú lo envíes.",
+    "pick_findings_to_fix": "Elige hallazgos para corregir en un chat",
+    "select_all": "Seleccionar todo",
     "full_size": "tamaño completo",
     "full_size_view": "Vista a tamaño completo",
     "history_count": "Historial ({{n}})",
@@ -189,7 +195,14 @@
     "what_i_saw": "Qué vi",
     "where": "Dónde",
     "steps_range": "pasos {{range}}",
-    "flow_badge": "flujo"
+    "flow_badge": "flujo",
+    "pick_to_fix": "Elegir para corregir: {{title}}"
+  },
+  "fixMessage": {
+    "intro": "Corrige estos hallazgos de una crítica de diseño.",
+    "code_at": "El código está en: {{where}}",
+    "screens_at": "Las pantallas están en: {{where}}",
+    "ask_where": "Si no sabes dónde está el código de estas pantallas, pregúntame antes de cambiar nada."
   },
   "manifest": {
     "description": "Una crítica de diseño que puedes ejecutar antes de pedírsela a un colega. Le das una captura, un flujo completo de varias pantallas, un archivo de Figma, un repositorio git o una URL que ya esté sirviendo, y encuentra las pantallas candidatas, te deja elegir qué revisar y luego responde como lo haría un diseñador con experiencia: una lectura general, lo que funciona y lo que vale la pena ajustar, cada punto ligado a una heurística con nombre. Los flujos de varias pantallas también reciben hallazgos entre pantallas que una sola no puede mostrar — controles inconsistentes, falta de indicación de avance, ninguna forma de volver, callejones sin salida. Renderiza el código y Figma antes de juzgarlos, así que nunca critica elementos visuales que no vio de verdad, y dice con claridad a qué pantallas no pudo llegar en lugar de adivinar.",

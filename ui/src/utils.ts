@@ -1,7 +1,7 @@
 import { HKEY, JOBKEY, LIVEKEY, LIVE_TTL_MS, SLOTSKEY } from './constants'
 import { fmtRelative } from '@kirocrew/app-sdk'
 import { t as i18nT } from './i18n'
-import type { Detected, DiscoveryScreen, Finding, Flow, HistoryEntry, Job, Report, ReportScreen, Scope, Screen, SlotData } from './types'
+import type { CritiqueSource, Detected, DiscoveryScreen, Finding, Flow, HistoryEntry, Job, Report, ReportScreen, Scope, Screen, SlotData } from './types'
 
 // What did the user hand us? Decide from the text they pasted.
 // Accepted: screenshots, a Figma link, a GitHub/GitLab/Bitbucket repo, a local path,
@@ -272,6 +272,23 @@ export function resolveScreens(rep: Report, uploaded: Screen[]): Screen[] {
     label: (rep.screens && rep.screens[i] && rep.screens[i].label) || u.label,
     url: u.url,
   }))
+}
+
+export function sourceOf(kind: string | null | undefined, value: string | undefined, handle?: string): CritiqueSource | undefined {
+  if (!value) return undefined
+  if (kind === 'local') {
+    // A relative folder is relative to the gateway: a chat could change the wrong code.
+    const folder = handle?.startsWith('local:') ? handle.slice('local:'.length) : value
+    return /^(?:[\\/~]|[a-z]:[\\/])/i.test(folder) ? { kind, value: folder } : undefined
+  }
+  // The handle's clone is deleted after an hour.
+  if (kind === 'repo') return { kind, value }
+  if (kind !== 'url') return undefined
+  try {
+    const u = new URL(value)
+    if (u.username || u.password) { u.username = ''; u.password = ''; return { kind, value: u.href } }
+  } catch { /* kept as typed */ }
+  return { kind, value }
 }
 
 export const loadHistory = (): HistoryEntry[] => { try { return JSON.parse(localStorage.getItem(HKEY) || '[]') } catch { return [] } }

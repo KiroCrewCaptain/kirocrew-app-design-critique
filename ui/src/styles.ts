@@ -10,6 +10,7 @@ export const S: Record<string, CSSProperties> = {
   shell: { display: 'flex', height: '100%', minHeight: 0, fontFamily: 'system-ui, sans-serif', color: 'var(--text)' },
   rail: { width: RAIL_W, flexShrink: 0, borderRight: '1px solid var(--border)', background: 'rgba(127,127,127,0.05)', overflowY: 'auto', padding: '18px 18px 24px' },
   railNarrow: { width: '100%', borderRight: 'none', borderBottom: '1px solid var(--border)', maxHeight: '52vh' },
+  railMain: { flex: '1 0 auto' },
   // Wraps: with a long language the title and the buttons do not fit on one line.
   railHead: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', marginBottom: '12px' },
   title: { fontSize: '17px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '9px', flex: '1 1 auto', minWidth: 0 },
@@ -23,6 +24,8 @@ export const S: Record<string, CSSProperties> = {
   railBtn: { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 10px', fontSize: '12px', fontWeight: 600, borderRadius: '7px', cursor: 'pointer', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)' },
   menu: { position: 'absolute', top: 'calc(100% + 5px)', right: 0, width: '300px', maxHeight: '360px', overflowY: 'auto', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', padding: '6px', zIndex: 50, boxShadow: '0 10px 30px rgba(0,0,0,.4)' },
   menuItem: { display: 'flex', gap: '9px', alignItems: 'center', padding: '7px', borderRadius: '8px', cursor: 'pointer' },
+  exportMenu: { width: 'max-content', maxWidth: '330px' },
+  menuItemApart: { borderBottom: '1px solid var(--border)', borderRadius: '8px 8px 0 0' },
   menuThumb: { width: '48px', height: '32px', objectFit: 'cover', borderRadius: '5px', border: '1px solid var(--border)', flexShrink: 0 },
   menuRead: { fontSize: '12.5px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   menuTime: { fontSize: '11px', color: 'var(--muted)', marginTop: '2px' },
@@ -41,6 +44,8 @@ export const S: Record<string, CSSProperties> = {
   finding: { overflow: 'hidden', transition: 'background .12s, box-shadow .12s' },
   fRow: { display: 'flex', alignItems: 'flex-start', gap: '9px', padding: '10px 4px', cursor: 'pointer' },
   numBadge: { width: '19px', height: '19px', borderRadius: '999px', color: '#fff', fontSize: '11px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  fPick: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: '26px', height: '40px', flexShrink: 0, cursor: 'pointer' },
+  fPickBox: { width: '15px', height: '15px', margin: 0, cursor: 'pointer', accentColor: 'var(--accent)' },
   fTitle: { fontSize: '13px', fontWeight: 600, flex: 1, lineHeight: 1.35 },
   fMeta: { fontSize: '10.5px', color: 'var(--muted)' },
   sevPill: { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '2px 7px', borderRadius: '999px', fontSize: '10.5px', fontWeight: 700, border: '1px solid', flexShrink: 0 },
@@ -49,6 +54,11 @@ export const S: Record<string, CSSProperties> = {
   ruleBadge: { display: 'inline-flex', alignItems: 'center', padding: '2px 7px', borderRadius: '999px', fontSize: '10.5px', color: 'var(--muted)', border: '1px solid var(--border)' },
   keepItem: { display: 'flex', gap: '8px', alignItems: 'flex-start', fontSize: '12.5px', lineHeight: 1.45, marginBottom: '6px' },
   seeItem: { fontSize: '12px', color: 'var(--muted)', lineHeight: 1.45, marginBottom: '4px' },
+  // The sticky foot stops above a bottom padding, and findings would show below it.
+  railWithFoot: { display: 'flex', flexDirection: 'column', padding: '18px 18px 0', scrollPaddingBottom: '64px' },
+  fixFoot: { position: 'sticky', bottom: 0, zIndex: 5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px', margin: '18px -18px 0', padding: '10px 18px', borderTop: '1px solid var(--border)', background: 'linear-gradient(rgba(127,127,127,0.05), rgba(127,127,127,0.05)), var(--bg)' },
+  fixAll: { display: 'flex', alignItems: 'center', gap: '10px', minHeight: '32px', paddingLeft: '5.5px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' },
+  fixBtn: { marginLeft: 'auto', padding: '7px 14px', whiteSpace: 'nowrap', border: '1px solid var(--accent)', background: 'var(--accent)', color: 'var(--accent-fg)' },
   // composer — one centered frame for both the empty and the staged state
   composerMid: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px' },
   card: { width: '100%', maxWidth: '660px', display: 'flex', flexDirection: 'column', gap: '14px' },
