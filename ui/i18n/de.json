@@ -104,8 +104,14 @@
     "enlarge": "Vergrößern",
     "export": "Exportieren",
     "export_this_critique": "Diese Kritik exportieren",
-    "export_markdown": "Als Markdown herunterladen",
-    "export_json": "Als JSON herunterladen",
+    "export_picked": "Ausgewählte ({{n}}) als Markdown exportieren",
+    "export_markdown": "Ganzen Bericht exportieren (Markdown)",
+    "export_json": "Ganzen Bericht exportieren (JSON)",
+    "fix_these": "Diese beheben",
+    "fix_these_count": "Diese beheben ({{n}})",
+    "fix_these_hint": "Öffnet einen neuen Chat, in dem die ausgewählten Befunde schon stehen. Es wird nichts gesendet, bis du es sendest.",
+    "pick_findings_to_fix": "Wähle Befunde aus, die ein Chat beheben soll",
+    "select_all": "Alle auswählen",
     "full_size": "volle Größe",
     "full_size_view": "Ansicht in voller Größe",
     "history_count": "Verlauf ({{n}})",
@@ -183,7 +189,14 @@
     "what_i_saw": "Was ich gesehen habe",
     "where": "Wo",
     "steps_range": "Schritte {{range}}",
-    "flow_badge": "Ablauf"
+    "flow_badge": "Ablauf",
+    "pick_to_fix": "Zum Beheben auswählen: {{title}}"
+  },
+  "fixMessage": {
+    "intro": "Behebe diese Befunde aus einer Design-Kritik.",
+    "code_at": "Der Code liegt hier: {{where}}",
+    "screens_at": "Die Screens sind hier: {{where}}",
+    "ask_where": "Wenn du nicht weißt, wo der Code dieser Screens liegt, frag mich, bevor du etwas änderst."
   },
   "manifest": {
     "description": "Eine Design-Kritik, die du einholen kannst, bevor du jemanden im Team fragst. Gib ihr einen einzelnen Screenshot, einen ganzen Ablauf über mehrere Screens, eine Figma-Datei, ein Git-Repository oder eine URL, die schon ausgeliefert wird, und sie findet die möglichen Screens, lässt dich auswählen, was angesehen wird, und meldet dann so zurück, wie es erfahrene Designer tun: ein Gesamteindruck, was funktioniert, und die Punkte, die zu schärfen sind, jeder an eine benannte Heuristik gebunden. Abläufe über mehrere Screens erhalten zusätzlich Ergebnisse über Screens hinweg, die ein einzelner Screen nicht zeigen kann — inkonsistente Bedienelemente, fehlender Fortschritt, kein Weg zurück, Sackgassen. Code und Figma werden gerendert, bevor sie beurteilt werden, damit nie Visuelles kritisiert wird, das nicht wirklich gesehen wurde, und sie sagt klar, welche Screens sie nicht erreicht hat, statt zu raten.",

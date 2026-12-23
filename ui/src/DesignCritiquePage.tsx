@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import {
   PencilRuler, Image as ImageIcon, Upload, Plus, ChevronDown,
-  Check, ChevronRight, Maximize2, Sparkle,
+  Check, ChevronRight, Maximize2, MessageSquare, Sparkle,
 } from 'lucide-react'
+import { useChatLauncher } from '@kirocrew/app-sdk'
 
 import { sevOf, HARD_CAP_MS, MAX_SCREENS, BLOCKED, SAMPLE_REPORT, SAMPLE_SCREENS } from './constants'
 import { Clickable } from '@kirocrew/app-sdk/ui'
@@ -12,11 +13,12 @@ import { Spinner } from './Motion'
 import { S } from './styles'
 import { designCritiqueApi, fileUrl } from './api'
 import {
-  detectKind, jsonFromMessages, looksLikeReport, lastAssistant, failedTurn, shortLabel, relTime, readableOn, normalizeReport, normalizeScope, resolveScreens,
+  detectKind, jsonFromMessages, looksLikeReport, lastAssistant, failedTurn, shortLabel, relTime, readableOn, normalizeReport, normalizeScope, resolveScreens, sourceOf,
   loadHistory, saveHistory, beginPendingCritique, dropPendingCritique, loadJobs, saveJob, clearJob, loadSlots, saveSlots, trackSlot, untrackSlot,
   loadLive, markLive, unmarkLive,
 } from './utils'
 import { bySev, downloadText, exportFileName, isFlowFinding, reportJson, reportMarkdown, stepOf } from './exportReport'
+import { fixMessage } from './fixMessage'
 import { IMAGES_PROMPT, ASK_CONTEXT, ASK_PROMPT } from './prompts'
 import { useReduceMotion, useNarrow, useToasts } from './hooks'
 import FindingRow from './FindingRow'
@@ -28,6 +30,7 @@ import ZoomLightbox from './ZoomLightbox'
 import type {
   Ask,
   Blocked,
+  CritiqueSource,
   DiscoveryScreen,
   Finding,
   Flow,
@@ -90,7 +93,7 @@ export default function DesignCritiquePage() {
   const [askDraft, setAskDraft] = useState('')
   const [blocked, setBlocked] = useState<Blocked | null>(null)
   const [showAuth, setShowAuth] = useState(false)
-  const [current, setCurrent] = useState<{ report: Report | null; screens: Screen[]; entryId?: number | null; ts?: number } | null>(null)
+  const [current, setCurrent] = useState<{ report: Report | null; screens: Screen[]; entryId?: number | null; ts?: number; source?: CritiqueSource } | null>(null)
   const [critiques, setCritiques] = useState<HistoryEntry[]>(loadHistory)
   // Two composer messages, kept apart on purpose: `err` is a failure (a caught
   // exception, a run that did not finish) and renders through ErrorNotice;
@@ -109,6 +112,7 @@ export default function DesignCritiquePage() {
   const [zoom, setZoom] = useState(false)
   const [active, setActive] = useState<number | null>(null)
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]))
+  const [toFix, setToFix] = useState<Set<number>>(() => new Set())
   const [screenIdx, setScreenIdx] = useState(0)
   const [refText, setRefText] = useState('')
   const [staged, setStaged] = useState<StagedItem[]>([])
@@ -118,6 +122,7 @@ export default function DesignCritiquePage() {
 
   const reduceMotion = useReduceMotion()
   const { toasts } = useToasts()
+  const { openChat } = useChatLauncher()
 
   const inputRef = useRef<HTMLInputElement>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -323,14 +328,14 @@ export default function DesignCritiquePage() {
     // written to dc-history-v1 before this guard existed can still hold a
     // wrong-shaped field, and reopening one would otherwise crash on every visit.
     const report = normalizeReport(raw) || raw
-    setCurrent({ report, screens: screens || [], entryId: entry ? entry.id : null, ts: entry?.ts })
+    setCurrent({ report, screens: screens || [], entryId: entry ? entry.id : null, ts: entry?.ts, source: entry?.source })
     const saved = (entry && Array.isArray(entry.asks) ? entry.asks : []).map(
       (a: Ask & { q?: string; a?: string; failed?: boolean }) =>
         a.turns ? a : { id: a.id, quote: a.quote, turns: [{ t: 0, q: a.q || '', a: a.a || '', pending: false, failed: !!a.failed }] })
     setAsks(saved)
     setOpenAskId(null); setSel(null); setAskDraft('')
     if (askSlotRef.current) { dropSlot(askSlotRef.current); askSlotRef.current = '' }
-    setOpen(new Set([0])); setActive(null); setZoom(false); setScreenIdx(0); setPhase('report')
+    setOpen(new Set([0])); setToFix(new Set()); setActive(null); setZoom(false); setScreenIdx(0); setPhase('report')
   }
 
   /**
@@ -375,14 +380,17 @@ export default function DesignCritiquePage() {
     const at = cur.findIndex(e => e.slotKey === slotKey)
     const thumbUrl = screens[0] ? screens[0].url : ''
     const read = rep.overallRead || ''
+    // Before endRun drops the job: a resumed or background run keeps its origin only there.
+    const job = loadJobs().find(j => j.slotKey === slotKey)
+    const source = sourceOf(job?.kind, job?.value)
     if (at < 0) {
-      next = [{ id: Date.now(), ts: Date.now(), slotKey, screens, thumbUrl, read, report: rep }, ...cur]
+      next = [{ id: Date.now(), ts: Date.now(), slotKey, screens, thumbUrl, read, report: rep, source }, ...cur]
       saveHistory(next)
     } else if (cur[at].pending) {
       // Backgrounded run finishing: fill the placeholder rather than adding a
       // second row, and keep its id and position so the list does not reshuffle.
       next = cur.slice()
-      next[at] = { ...cur[at], screens, thumbUrl, read, report: rep, pending: false }
+      next[at] = { ...cur[at], screens, thumbUrl, read, report: rep, source, pending: false }
       saveHistory(next)
     }
     endRun(slotKey)
@@ -420,7 +428,8 @@ export default function DesignCritiquePage() {
     else setBackgroundFailures(prev => [...prev.filter(f => f.slotKey !== slotKey), { slotKey, message }])
   }
 
-  const ask = async (prompt: string, uploaded: Screen[], foreground = true, sent: File[] = []) => {
+  // `source` is not read from `refTarget`, which `+ New` leaves set to the previous run's.
+  const ask = async (prompt: string, uploaded: Screen[], foreground = true, sent: File[] = [], source?: CritiqueSource) => {
     let slotKey = ''
     try {
       slotKey = await openSlot()
@@ -429,7 +438,7 @@ export default function DesignCritiquePage() {
       // keys off the active slot to a run the user is no longer looking at.
       if (foreground) activeSlotRef.current = slotKey
       else setCritiques(beginPendingCritique(slotKey, uploaded || []))
-      saveJob({ stage: 'analyzing', slotKey, screens: uploaded || [], ts: Date.now() })
+      saveJob({ stage: 'analyzing', slotKey, screens: uploaded || [], kind: source?.kind, value: source?.value, ts: Date.now() })
       await send(slotKey, prompt)
       const rep = await pollForReport<Report>(slotKey)
       finishReport(slotKey, uploaded, rep, sent)
@@ -546,6 +555,7 @@ export default function DesignCritiquePage() {
     jobKey: string,
     seq: number,
     brief: string,
+    source: CritiqueSource | undefined,
   ) => {
     const rendered = Array.isArray(out.screens) ? out.screens.filter(s => s && s.path) : []
     if (!rendered.length) {
@@ -566,7 +576,7 @@ export default function DesignCritiquePage() {
     const method = await loadMethod()
     const mine = runSeqRef.current === seq
     if (mine) { setCurrent({ report: null, screens: uploaded }); setScreenIdx(0) }
-    await ask(IMAGES_PROMPT(paths, brief, method, missed), uploaded, mine)
+    await ask(IMAGES_PROMPT(paths, brief, method, missed), uploaded, mine, [], source)
   }
 
   // Step 2: the backend renders the picked screens to PNGs, then the agent
@@ -591,7 +601,7 @@ export default function DesignCritiquePage() {
         saveJob({ stage: 'rendering', slotKey: jobKey, kind: refTarget.kind, value: refTarget.value, ts: Date.now(), renderJob: jobId, scope, picked, refBrief: brief, handle: refHandle })
       })
       if (runSeqRef.current !== seq) return
-      await critiqueRendered(out, jobKey, seq, brief)
+      await critiqueRendered(out, jobKey, seq, brief, sourceOf(refTarget.kind, refTarget.value, refHandle))
     } catch (e) {
       if (runSeqRef.current !== seq) return
       const flag = e as Flagged
@@ -695,7 +705,7 @@ export default function DesignCritiquePage() {
         try {
           const out = await designCritiqueApi.pollRender(job.renderJob as string)
           if (runSeqRef.current !== seq) return
-          await critiqueRendered(out, job.slotKey, seq, job.refBrief || '')
+          await critiqueRendered(out, job.slotKey, seq, job.refBrief || '', sourceOf(job.kind, job.value, job.handle))
         } catch (e) {
           if (runSeqRef.current !== seq) return
           const flag = e as Flagged
@@ -1011,14 +1021,15 @@ export default function DesignCritiquePage() {
     const scr = e.screens && e.screens.length ? e.screens : (e.thumbUrl ? [{ step: 1, label: 'Screen 1', url: e.thumbUrl }] : [])
     showReport(e.report, scr, e)
   }
-  const exportAs = (format: 'md' | 'json') => {
+  const exportAs = (format: 'md' | 'json' | 'picked') => {
     setOpenMenu(null)
     exportBtnRef.current?.focus()
     if (!report) return
     // The example has no history entry, so no date of its own.
-    const name = exportFileName(current?.ts || Date.now()) + '.' + format
-    if (format === 'md') downloadText(name, 'text/markdown', reportMarkdown(report, screens))
-    else downloadText(name, 'application/json', reportJson(report, screens))
+    const name = exportFileName(current?.ts || Date.now())
+    if (format === 'json') downloadText(name + '.json', 'application/json', reportJson(report, screens))
+    else if (format === 'md') downloadText(name + '.md', 'text/markdown', reportMarkdown(report, screens))
+    else downloadText(name + '-selected.md', 'text/markdown', reportMarkdown({ screens: report.screens, findings: pickedFindings() }, screens))
   }
   const toggle = (i: number) => setOpen(prev => {
     const n = new Set(prev)
@@ -1056,6 +1067,29 @@ export default function DesignCritiquePage() {
     screenFindings.filter(f => stepOf(f) === s.step).forEach(f => { n += 1; pinNo.set(f, n) })
   })
   if (!isFlow) screenFindings.forEach((f, i) => pinNo.set(f, i + 1))
+
+  // The example has no history entry.
+  const canFix = phase === 'report' && current?.entryId != null
+  // A finding on a step the flow does not have gets no row.
+  const fixable = canFix
+    ? all.filter(f => !isFlow || isFlowFinding(f) || screens.some(s => s.step === stepOf(f))).map(f => idxOf.get(f) as number)
+    : []
+  const allPicked = fixable.every(i => toFix.has(i))
+  const pickedFindings = () => all.filter(f => toFix.has(idxOf.get(f) as number))
+  const toggleToFix = (i: number) => setToFix(prev => {
+    const n = new Set(prev)
+    if (n.has(i)) n.delete(i)
+    else n.add(i)
+    return n
+  })
+  const fixThese = () => {
+    if (!report || !toFix.size) return
+    // Model text going to an agent that can edit files: the person sends it.
+    openChat({
+      message: fixMessage(report, screens, pickedFindings(), current?.source),
+      autoSend: false,
+    })
+  }
 
   const stepRange = (f: Finding) => {
     // `steps` arrives from jsonFromMessages<Report>, which is an unchecked cast
@@ -1135,16 +1169,17 @@ export default function DesignCritiquePage() {
             >{i18nT('designCritiquePage.export')}<ChevronDown size={12} /></button>
             {openMenu === 'export' ? (
               <div
-                style={S.menu} id="dc-export-menu" role="menu" ref={exportMenuRef} tabIndex={-1}
+                style={{ ...S.menu, ...S.exportMenu }} id="dc-export-menu" role="menu" ref={exportMenuRef} tabIndex={-1}
                 aria-label={i18nT('designCritiquePage.export_this_critique')}
               >
-                {(['md', 'json'] as const).map(format => (
+                {(toFix.size ? ['picked', 'md', 'json'] as const : ['md', 'json'] as const).map(format => (
                   <div
-                    key={format} role="menuitem" tabIndex={0} style={S.menuItem}
+                    key={format} role="menuitem" tabIndex={0} style={{ ...S.menuItem, ...(format === 'picked' ? S.menuItemApart : {}) }}
                     onClick={() => exportAs(format)}
                     onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); exportAs(format) } }}
                   >
-                    <span style={S.menuRead}>{format === 'md' ? i18nT('designCritiquePage.export_markdown') : i18nT('designCritiquePage.export_json')}</span>
+                    <span style={{ ...S.menuRead, whiteSpace: 'normal' }}>{format === 'picked' ? i18nT('designCritiquePage.export_picked', { n: fmtNumber(toFix.size) })
+                      : format === 'md' ? i18nT('designCritiquePage.export_markdown') : i18nT('designCritiquePage.export_json')}</span>
                   </div>
                 ))}
               </div>
@@ -1238,6 +1273,7 @@ export default function DesignCritiquePage() {
         onEnter={() => setActive(i)} onLeave={() => setActive(null)}
         onClick={() => { toggle(i); if (!flowScoped) showStepOf(f) }}
         rowRef={(el) => { rowRefs.current[i] = el }}
+        pick={canFix ? { on: toFix.has(i), toggle: () => toggleToFix(i) } : undefined}
       />
     )
   }
@@ -1366,11 +1402,34 @@ export default function DesignCritiquePage() {
     </div>
   ) : null
 
+  const fixFoot = fixable.length ? (
+    <div style={S.fixFoot}>
+      <label style={S.fixAll}>
+        <input
+          type="checkbox" style={S.fPickBox} checked={allPicked}
+          ref={(el) => { if (el) el.indeterminate = toFix.size > 0 && !allPicked }}
+          onChange={() => setToFix(new Set(allPicked ? [] : fixable))}
+        />
+        {i18nT('designCritiquePage.select_all')}
+      </label>
+      <button
+        style={{ ...S.linkBtn, ...S.fixBtn, ...(toFix.size ? {} : S.startOff) }} aria-disabled={!toFix.size} onClick={fixThese}
+        title={toFix.size ? i18nT('designCritiquePage.fix_these_hint') : i18nT('designCritiquePage.pick_findings_to_fix')}
+      >
+        <MessageSquare size={13} />
+        {toFix.size ? i18nT('designCritiquePage.fix_these_count', { n: fmtNumber(toFix.size) }) : i18nT('designCritiquePage.fix_these')}
+      </button>
+    </div>
+  ) : null
+
   const rail = (
-    <div style={{ ...S.rail, ...(narrow ? S.railNarrow : {}) }} onMouseUp={phase === 'report' ? captureSelection : undefined}>
-      {railHead}
-      {railFailures}
-      {railBody}
+    <div style={{ ...S.rail, ...(narrow ? S.railNarrow : {}), ...(fixable.length ? S.railWithFoot : {}) }} onMouseUp={phase === 'report' ? captureSelection : undefined}>
+      <div style={S.railMain}>
+        {railHead}
+        {railFailures}
+        {railBody}
+      </div>
+      {fixFoot}
     </div>
   )
 

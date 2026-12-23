@@ -62,8 +62,14 @@
     "enlarge": "Enlarge",
     "export": "Export",
     "export_this_critique": "Export this critique",
-    "export_markdown": "Download as Markdown",
-    "export_json": "Download as JSON",
+    "export_picked": "Export selected ({{n}}) as Markdown",
+    "export_markdown": "Export full report (Markdown)",
+    "export_json": "Export full report (JSON)",
+    "fix_these": "Fix these",
+    "fix_these_count": "Fix these ({{n}})",
+    "fix_these_hint": "Opens a new chat with the picked findings already written. Nothing is sent until you send it.",
+    "pick_findings_to_fix": "Pick findings to fix in a chat",
+    "select_all": "Select all",
     "full_size": "full size",
     "full_size_view": "Full size view",
     "history_count": "History ({{n}})",
@@ -141,7 +147,14 @@
     "what_i_saw": "What I saw",
     "where": "Where",
     "steps_range": "steps {{range}}",
-    "flow_badge": "flow"
+    "flow_badge": "flow",
+    "pick_to_fix": "Pick to fix: {{title}}"
+  },
+  "fixMessage": {
+    "intro": "Fix these findings from a design critique.",
+    "code_at": "The code is at: {{where}}",
+    "screens_at": "The screens are at: {{where}}",
+    "ask_where": "If you don’t know where the code for these screens is, ask me before you change anything."
   },
   "manifest": {
     "description": "A design critique you can run before you ask a colleague. Give it one screenshot, a whole multi-screen flow, a Figma file, a git repo, or a URL that is already serving, and it finds the candidate screens, lets you choose what to look at, then reports back the way an experienced designer would: an overall read, what is working, and the things worth tightening, each tied to a named heuristic. Multi-screen flows also get cross-screen findings that a single screen cannot show — inconsistent controls, missing progress, no way back, dead ends. It renders code and Figma before judging them, so it never critiques visuals it has not actually seen, and it says plainly which screens it could not get to instead of guessing.",

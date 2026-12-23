@@ -77,8 +77,8 @@ function choose(item: string): void {
 describe('what is downloaded', () => {
   it('is the report on screen, as Markdown and as JSON', async () => {
     openReport()
-    choose('Download as Markdown')
-    choose('Download as JSON')
+    choose('Export full report (Markdown)')
+    choose('Export full report (JSON)')
     expect(files.map(f => [f.name, f.type])).toEqual([
       ['design-critique-2026-03-04.md', 'text/markdown;charset=utf-8'],
       ['design-critique-2026-03-04.json', 'application/json;charset=utf-8'],
@@ -96,7 +96,7 @@ describe('what is downloaded', () => {
     openReport()
     fireEvent.click(historyBtn())
     fireEvent.click(screen.getByText('Critique number 2'))
-    choose('Download as Markdown')
+    choose('Export full report (Markdown)')
     expect(files[0].name).toBe('design-critique-2026-03-05.md')
     expect(await textOf(files[0].blob)).toContain('### Finding 2')
   })
@@ -105,7 +105,7 @@ describe('what is downloaded', () => {
     render(<DesignCritiquePage />)
     fireEvent.click(screen.getByText('See an example'))
     const today = exportFileName(Date.now())
-    choose('Download as JSON')
+    choose('Export full report (JSON)')
     expect([today, exportFileName(Date.now())]).toContain(files[0].name.replace('.json', ''))
     expect(await textOf(files[0].blob)).toBe(reportJson(SAMPLE_REPORT, SAMPLE_SCREENS))
   })
@@ -115,13 +115,52 @@ describe('what is downloaded', () => {
     openReport()
     vi.useFakeTimers()
     try {
-      choose('Download as Markdown')
+      choose('Export full report (Markdown)')
       expect(revoke).not.toHaveBeenCalled()
       vi.runOnlyPendingTimers()
       expect(revoke).toHaveBeenCalledWith('blob:export')
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('exporting with findings picked', () => {
+  const picked = 'Export selected (1) as Markdown'
+  const e = entry(1, LATE)
+  e.report = {
+    ...e.report, health: 'Promising', keep: ['Calm layout'], couldNotSee: ['Error states'],
+    findings: [...(e.report?.findings ?? []), { severity: 'major', title: 'Second one', steps: [1], evidence: 'Seen in /home/zoe/a.png' }],
+  }
+  const items = () => screen.getAllByRole('menuitem').map(i => i.textContent)
+
+  it('offers the selection first, and only while there is one', () => {
+    openReport(e)
+    fireEvent.click(exportBtn())
+    expect(items()).toEqual(['Export full report (Markdown)', 'Export full report (JSON)'])
+    fireEvent.click(exportBtn())
+    fireEvent.click(screen.getByRole('checkbox', { name: /Second one/ }))
+    fireEvent.click(exportBtn())
+    expect(items()).toEqual([picked, 'Export full report (Markdown)', 'Export full report (JSON)'])
+    expect(document.activeElement).toHaveTextContent(picked)
+  })
+
+  it('downloads the picked findings alone, under a name that says so', async () => {
+    openReport(e)
+    fireEvent.click(screen.getByRole('checkbox', { name: /Second one/ }))
+    choose(picked)
+    expect(files.map(f => [f.name, f.type])).toEqual([['design-critique-2026-03-04-selected.md', 'text/markdown;charset=utf-8']])
+    expect(await textOf(files[0].blob)).toBe('# Design Critique\n\n## Major\n\n### Second one\n\n- **What I saw:** Seen in Cart\n')
+  })
+
+  it('keeps the full report full, whatever is picked', async () => {
+    openReport(e)
+    fireEvent.click(screen.getByRole('checkbox', { name: /Second one/ }))
+    choose('Export full report (Markdown)')
+    choose('Export full report (JSON)')
+    expect(files.map(f => f.name)).toEqual(['design-critique-2026-03-04.md', 'design-critique-2026-03-04.json'])
+    expect(await textOf(files[0].blob)).toBe(reportMarkdown(e.report as Report, e.screens))
+    expect(JSON.parse(await textOf(files[1].blob)).findings).toHaveLength(2)
   })
 })
 
@@ -213,7 +252,7 @@ describe('the Export menu', () => {
     expect(document.activeElement).toBe(screen.getAllByRole('menuitem')[0])
     fireEvent.click(exportBtn())
     expect(screen.getByRole('menu', { name: 'Export this critique' })).toBeInTheDocument()
-    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Download as Markdown' }))
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Export full report (Markdown)' }))
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(document.activeElement).toBe(exportBtn())
   })
@@ -221,7 +260,7 @@ describe('the Export menu', () => {
 
 describe('the Export strings', () => {
   it('are translated in every language', () => {
-    const keys = ['export', 'export_this_critique', 'export_markdown', 'export_json'].map(k => 'designCritiquePage.' + k)
+    const keys = ['export', 'export_this_critique', 'export_picked', 'export_markdown', 'export_json'].map(k => 'designCritiquePage.' + k)
     for (const locale of Object.keys(CATALOGS).filter(l => l !== 'en')) {
       for (const key of keys) {
         expect(i18next.getFixedT(locale)(key), `${locale} ${key}`).not.toBe(i18next.getFixedT('en')(key))

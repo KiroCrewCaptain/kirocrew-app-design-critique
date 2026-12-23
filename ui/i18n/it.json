@@ -106,8 +106,14 @@
     "enlarge": "Ingrandisci",
     "export": "Esporta",
     "export_this_critique": "Esporta questa critica",
-    "export_markdown": "Scarica come Markdown",
-    "export_json": "Scarica come JSON",
+    "export_picked": "Esporta selezionate ({{n}}) in Markdown",
+    "export_markdown": "Esporta il report completo (Markdown)",
+    "export_json": "Esporta il report completo (JSON)",
+    "fix_these": "Correggi questi",
+    "fix_these_count": "Correggi questi ({{n}})",
+    "fix_these_hint": "Apre una nuova chat con le osservazioni scelte già scritte. Non viene inviato nulla finché non lo invii tu.",
+    "pick_findings_to_fix": "Scegli le osservazioni da correggere in una chat",
+    "select_all": "Seleziona tutto",
     "full_size": "dimensione reale",
     "full_size_view": "Vista a dimensione reale",
     "history_count": "Cronologia ({{n}})",
@@ -189,7 +195,14 @@
     "what_i_saw": "Cosa ho visto",
     "where": "Dove",
     "steps_range": "passi {{range}}",
-    "flow_badge": "flusso"
+    "flow_badge": "flusso",
+    "pick_to_fix": "Scegli per correggere: {{title}}"
+  },
+  "fixMessage": {
+    "intro": "Correggi queste osservazioni di una critica di design.",
+    "code_at": "Il codice si trova qui: {{where}}",
+    "screens_at": "Le schermate si trovano qui: {{where}}",
+    "ask_where": "Se non sai dove si trova il codice di queste schermate, chiedimelo prima di cambiare qualcosa."
   },
   "manifest": {
     "description": "Una critica di design da fare prima di chiederla a un collega. Dagli uno screenshot, un intero flusso su più schermate, un file Figma, un repo git o un URL già in servizio: individua le schermate candidate, ti lascia scegliere cosa guardare e poi riferisce come farebbe un designer esperto: una lettura d’insieme, ciò che funziona e le cose da stringere, ognuna legata a un’euristica indicata per nome. I flussi su più schermate ricevono anche rilievi trasversali che una singola schermata non può mostrare — comandi incoerenti, avanzamento assente, nessuna via di ritorno, vicoli ciechi. Prima di giudicarli rende il codice e Figma, così non critica mai elementi visivi che non ha davvero visto, e dice chiaramente a quali schermate non è riuscito ad arrivare invece di tirare a indovinare.",

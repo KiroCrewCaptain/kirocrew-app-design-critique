@@ -25,13 +25,37 @@ export const isFlowFinding = (f: Finding) => f.scope === 'flow' || (Array.isArra
 export const stepList = (f: Finding): string =>
   [...new Set(Array.isArray(f.steps) ? f.steps : [])].sort((a, b) => a - b).join(', ')
 
+export function findingFields(
+  f: Finding, screens: Screen[], text: (s: string | undefined) => string,
+): Array<{ label?: string; value: string }> {
+  const steps = (): string => {
+    if (screens.length < 2) return ''
+    if (isFlowFinding(f)) {
+      const range = stepList(f)
+      return range && i18nT('findingRow.steps_range', { range })
+    }
+    const on = screens.find(s => s.step === stepOf(f))
+    // A step the flow does not have: the page draws no row for it, and there is no screen to name.
+    return on ? i18nT('designCritiquePage.step_n', { n: fmtNumber(on.step) }) + ' · ' + (text(on.label) || i18nT('utils.screen_fallback')) : ''
+  }
+  return [
+    { value: steps() },
+    { label: i18nT('findingRow.where'), value: text(f.location) },
+    { label: i18nT('findingRow.what_i_saw'), value: text(f.evidence) },
+    // FindingRow's rule: only an accessibility fix is stated as a fix.
+    { label: /accessib/i.test(f.category || '') ? i18nT('findingRow.fix') : i18nT('findingRow.suggestion'), value: text(f.fix) },
+    // Joined before `text` sees it: a `$` in one rule can pair with one in the next.
+    { label: i18nT('findingRow.based_on'), value: text((f.rules || []).filter(r => r.trim()).join('; ')) },
+  ].filter(field => field.value)
+}
+
 // ── image paths ─────────────────────────────────────────────────────────────
 
 /** A screen that can name an image on disk: the page's own (`url`, which carries
  *  the path) or the one the critic reported (`path`). */
 type NamedImage = Partial<Screen> & ReportScreen
 
-const imagesOf = (report: Report, screens: Screen[]): NamedImage[] =>
+export const imagesOf = (report: Report, screens: Screen[]): NamedImage[] =>
   [...screens, ...(report.screens || []).map((s, i) => ({ ...s, step: s.step ?? i + 1 }))]
 
 /** The disk path behind a `/api/file-raw?path=…` url; '' for any other url. */
@@ -219,32 +243,11 @@ export function reportMarkdown(report: Report, screens: Screen[]): string {
   const text = (s: string | undefined) => inline(withoutImagePaths(s || '', images))
   const list = (items: string[] | undefined) => (items || []).map(text).filter(Boolean)
   const bullets = (items: string[]) => items.map(i => '- ' + i).join('\n')
-  const isFlow = screens.length > 1
 
-  const steps = (f: Finding): string => {
-    if (!isFlow) return ''
-    if (isFlowFinding(f)) {
-      const range = stepList(f)
-      return range && i18nT('findingRow.steps_range', { range })
-    }
-    const on = screens.find(s => s.step === stepOf(f))
-    // A step the flow does not have: the page draws no row for it, and there is no screen to name.
-    return on ? i18nT('designCritiquePage.step_n', { n: fmtNumber(on.step) }) + ' · ' + (text(on.label) || i18nT('utils.screen_fallback')) : ''
-  }
-  const field = (label: string, value: string) => value && '**' + label + ':** ' + value
-
-  const finding = (f: Finding): string[] => {
-    const fields = [
-      steps(f),
-      field(i18nT('findingRow.where'), text(f.location)),
-      field(i18nT('findingRow.what_i_saw'), text(f.evidence)),
-      // FindingRow's rule: only an accessibility fix is stated as a fix.
-      field(/accessib/i.test(f.category || '') ? i18nT('findingRow.fix') : i18nT('findingRow.suggestion'), text(f.fix)),
-      // Joined before the escape: a `$` in one rule can pair with one in the next.
-      field(i18nT('findingRow.based_on'), text((f.rules || []).filter(r => r.trim()).join('; '))),
-    ].filter(Boolean)
-    return ['### ' + (text(f.title) || i18nT('findingRow.finding')), bullets(fields)]
-  }
+  const finding = (f: Finding): string[] => [
+    '### ' + (text(f.title) || i18nT('findingRow.finding')),
+    bullets(findingFields(f, screens, text).map(({ label, value }) => (label ? '**' + label + ':** ' : '') + value)),
+  ]
 
   const keep = list(report.keep)
   const couldNotSee = list(report.couldNotSee)

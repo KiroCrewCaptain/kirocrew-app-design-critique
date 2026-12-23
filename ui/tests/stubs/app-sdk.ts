@@ -9,7 +9,7 @@
  */
 
 import type { KeyboardEvent } from 'react'
-import type { AppApi } from '@kirocrew/app-sdk'
+import type { AppApi, ChatLaunchOptions } from '@kirocrew/app-sdk'
 import manifest from '../../../app.json'
 
 let locale = 'en'
@@ -19,8 +19,11 @@ export function stubLocale(next: string): void {
   locale = next
 }
 
+export const chatLaunches: ChatLaunchOptions[] = []
+
 export function resetStubSdk(): void {
   locale = 'en'
+  chatLaunches.length = 0
 }
 
 export function activeLocale(): string {
@@ -81,6 +84,12 @@ const API: AppApi = { raw, request: unused, get: unused, post: unused, put: unus
 
 export function useAppApi(): AppApi {
   return API
+}
+
+const openChat = (opts: ChatLaunchOptions = {}) => { chatLaunches.push(opts) }
+
+export function useChatLauncher(): { openChat: (opts?: ChatLaunchOptions) => void } {
+  return { openChat }
 }
 
 export function useImeGuard() {

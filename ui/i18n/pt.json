@@ -106,8 +106,14 @@
     "enlarge": "Ampliar",
     "export": "Exportar",
     "export_this_critique": "Exportar esta crítica",
-    "export_markdown": "Baixar em Markdown",
-    "export_json": "Baixar em JSON",
+    "export_picked": "Exportar selecionados ({{n}}) em Markdown",
+    "export_markdown": "Exportar relatório completo (Markdown)",
+    "export_json": "Exportar relatório completo (JSON)",
+    "fix_these": "Corrigir selecionados",
+    "fix_these_count": "Corrigir selecionados ({{n}})",
+    "fix_these_hint": "Abre um novo chat com os apontamentos escolhidos já escritos. Nada é enviado até você enviar.",
+    "pick_findings_to_fix": "Escolha apontamentos para corrigir em um chat",
+    "select_all": "Selecionar todos",
     "full_size": "tamanho real",
     "full_size_view": "Visualização em tamanho real",
     "history_count": "Histórico ({{n}})",
@@ -189,7 +195,14 @@
     "what_i_saw": "O que eu vi",
     "where": "Onde",
     "steps_range": "etapas {{range}}",
-    "flow_badge": "fluxo"
+    "flow_badge": "fluxo",
+    "pick_to_fix": "Escolher para corrigir: {{title}}"
+  },
+  "fixMessage": {
+    "intro": "Corrija estes apontamentos de uma crítica de design.",
+    "code_at": "O código está em: {{where}}",
+    "screens_at": "As telas estão em: {{where}}",
+    "ask_where": "Se você não souber onde está o código destas telas, me pergunte antes de mudar qualquer coisa."
   },
   "manifest": {
     "description": "Uma crítica de design que você pode rodar antes de pedir a um colega. Dê a ele uma captura de tela, um fluxo inteiro de várias telas, um arquivo do Figma, um repositório git ou uma URL que já esteja servindo, e ele encontra as telas candidatas, deixa você escolher o que examinar e responde como faria um designer experiente: uma leitura geral, o que está funcionando e os pontos que valem um ajuste, cada um ligado a uma heurística nomeada. Fluxos de várias telas também recebem descobertas entre telas que uma tela isolada não revela — controles inconsistentes, falta de indicação de progresso, nenhum caminho de volta, becos sem saída. Ele renderiza código e Figma antes de julgá-los, então nunca critica um visual que não viu de fato, e diz claramente a quais telas não conseguiu chegar, em vez de adivinhar.",

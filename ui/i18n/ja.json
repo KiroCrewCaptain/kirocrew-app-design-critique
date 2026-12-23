@@ -102,8 +102,14 @@
     "enlarge": "拡大",
     "export": "エクスポート",
     "export_this_critique": "この批評をエクスポート",
-    "export_markdown": "Markdown でダウンロード",
-    "export_json": "JSON でダウンロード",
+    "export_picked": "選択した {{n}} 件を Markdown でエクスポート",
+    "export_markdown": "レポート全体をエクスポート（Markdown）",
+    "export_json": "レポート全体をエクスポート（JSON）",
+    "fix_these": "これらを修正",
+    "fix_these_count": "これらを修正 ({{n}})",
+    "fix_these_hint": "選んだ指摘が書き込まれた新しいチャットを開きます。自分で送信するまで何も送られません。",
+    "pick_findings_to_fix": "チャットで修正する指摘を選んでください",
+    "select_all": "すべて選択",
     "full_size": "実際のサイズ",
     "full_size_view": "実際のサイズで表示",
     "history_count": "履歴（{{n}}）",
@@ -177,7 +183,14 @@
     "what_i_saw": "見たこと",
     "where": "場所",
     "steps_range": "ステップ {{range}}",
-    "flow_badge": "フロー"
+    "flow_badge": "フロー",
+    "pick_to_fix": "修正対象に選ぶ: {{title}}"
+  },
+  "fixMessage": {
+    "intro": "デザイン批評で出た次の指摘を修正してください。",
+    "code_at": "コードの場所: {{where}}",
+    "screens_at": "画面の場所: {{where}}",
+    "ask_where": "これらの画面のコードがどこにあるかわからない場合は、何かを変更する前に私に聞いてください。"
   },
   "manifest": {
     "use_case_1": "1 画面または製品フロー全体を、表示領域に紐づく重要度順のヒューリスティックベースの指摘で評価します。",
