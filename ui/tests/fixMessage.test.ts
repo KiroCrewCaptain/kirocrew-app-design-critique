@@ -7,7 +7,7 @@ import type { Finding, Report, Screen } from '../src/types'
 import { stubLocale } from './stubs/app-sdk'
 import { i18next } from './i18nTestKit'
 
-const PATH = '/home/zoe/.kiro/crew/uploads/a (1).png'
+const PATH = '/home/me/.kiro/crew/uploads/a (1).png'
 const ONE: Screen[] = [{ step: 1, label: 'Cart', url: '/api/file-raw?path=' + encodeURIComponent(PATH) }]
 const REPO = { kind: 'repo', value: 'https://github.com/acme/shop' } as const
 const ASK = 'If you don’t know where the code for these screens is, ask me before you change anything.'
@@ -82,7 +82,7 @@ describe('fixMessage', () => {
     const text = message([finding({ title: 'See ' + PATH, evidence: 'In `' + PATH + '` the note is faint.' })])
     expect(text).toContain('1. [Minor] See Cart')
     expect(text).toContain('What I saw: In `Cart` the note is faint.')
-    expect(text).not.toContain('zoe')
+    expect(text).not.toContain('/home/me')
   })
 
   it('is in the language of the page', () => {
@@ -100,7 +100,7 @@ describe('fixMessage', () => {
 describe('sourceOf', () => {
   it('keeps what a later chat can open', () => {
     expect(sourceOf('repo', REPO.value, 'a1b2c3')).toEqual(REPO)
-    expect(sourceOf('local', '~/shop', 'local:/home/zoe/shop')).toEqual({ kind: 'local', value: '/home/zoe/shop' })
+    expect(sourceOf('local', '~/shop', 'local:/home/me/shop')).toEqual({ kind: 'local', value: '/home/me/shop' })
     expect(sourceOf('local', 'C:\\work\\shop')).toEqual({ kind: 'local', value: 'C:\\work\\shop' })
     expect(sourceOf('url', 'http://localhost:5173', 'url:http://localhost:5173')).toEqual({ kind: 'url', value: 'http://localhost:5173' })
   })

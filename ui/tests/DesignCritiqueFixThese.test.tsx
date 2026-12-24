@@ -194,7 +194,7 @@ describe('the origin kept with a critique', () => {
   }
 
   it.each([
-    ['a folder, with ~ opened up', '~/shop', 'local:/home/zoe/shop', { kind: 'local', value: '/home/zoe/shop' }],
+    ['a folder, with ~ opened up', '~/shop', 'local:/home/me/shop', { kind: 'local', value: '/home/me/shop' }],
     ['a repository, not its short-lived copy', REPO, 'a1b2c3', { kind: 'repo', value: REPO }],
     ['a running site', 'localhost:5173/cart', 'url:http://localhost:5173/cart', { kind: 'url', value: 'http://localhost:5173/cart' }],
   ])('is %s', async (_name, typed, handle, source) => {
@@ -221,13 +221,13 @@ describe('the origin kept with a critique', () => {
 
   it('survives a reload while the screens are being rendered', async () => {
     localStorage.setItem(JOBKEY, JSON.stringify({
-      'ref-1': { stage: 'rendering', slotKey: 'ref-1', kind: 'local', value: '~/shop', handle: 'local:/home/zoe/shop', ts: Date.now(), renderJob: 'r1', picked: ['cart'], scope: DISCOVERY },
+      'ref-1': { stage: 'rendering', slotKey: 'ref-1', kind: 'local', value: '~/shop', handle: 'local:/home/me/shop', ts: Date.now(), renderJob: 'r1', picked: ['cart'], scope: DISCOVERY },
     }))
     mockApi.getSlot.mockResolvedValue(answer('Done.'))
     render(<DesignCritiquePage />)
     await tick()
     await tick(POLL_MS)
-    expect(history().map(e => e.source)).toEqual([{ kind: 'local', value: '/home/zoe/shop' }])
+    expect(history().map(e => e.source)).toEqual([{ kind: 'local', value: '/home/me/shop' }])
   })
 
   it('stays with its own critique when New starts one from screenshots', async () => {
