@@ -31,12 +31,12 @@ const EARLY = new Date(2026, 2, 5, 0, 0, 30).getTime()
 
 const report = (n: number): Report => ({
   overallRead: 'Critique number ' + n,
-  screens: [{ step: 1, label: 'Cart', path: '/home/zoe/a.png' }],
+  screens: [{ step: 1, label: 'Cart', path: '/home/me/a.png' }],
   findings: [{ severity: 'minor', title: 'Finding ' + n, steps: [1], box: null }],
 })
 const entry = (id: number, ts: number): HistoryEntry => ({
   id, ts, slotKey: 'slot-' + id, thumbUrl: '', read: 'Critique number ' + id, report: report(id),
-  screens: [{ step: 1, label: 'Cart', url: '/api/file-raw?path=%2Fhome%2Fzoe%2Fa.png' }],
+  screens: [{ step: 1, label: 'Cart', url: '/api/file-raw?path=%2Fhome%2Fme%2Fa.png' }],
 })
 
 /** Each file the page handed to the browser, in order. */
@@ -89,7 +89,7 @@ describe('what is downloaded', () => {
     expect(md).toBe(reportMarkdown(e.report as Report, e.screens))
     expect(md).toContain('### Finding 1')
     expect(JSON.parse(json).findings[0].title).toBe('Finding 1')
-    expect(md + json).not.toContain('zoe')
+    expect(md + json).not.toMatch(/home(\/|%2F)me/i)
   })
 
   it('follows the critique picked from History, with the local day of that one', async () => {
@@ -130,7 +130,7 @@ describe('exporting with findings picked', () => {
   const e = entry(1, LATE)
   e.report = {
     ...e.report, health: 'Promising', keep: ['Calm layout'], couldNotSee: ['Error states'],
-    findings: [...(e.report?.findings ?? []), { severity: 'major', title: 'Second one', steps: [1], evidence: 'Seen in /home/zoe/a.png' }],
+    findings: [...(e.report?.findings ?? []), { severity: 'major', title: 'Second one', steps: [1], evidence: 'Seen in /home/me/a.png' }],
   }
   const items = () => screen.getAllByRole('menuitem').map(i => i.textContent)
 
